@@ -32,7 +32,7 @@ Oculus Dei discovers the devices on your network, finds open ports and services,
 
 ## Install
 
-Get the source (`git clone <repo-url>`, or download the ZIP from GitHub and unpack it), then run the start script for your system.
+Get the source (`git clone https://github.com/iamphasm/oculus-dei.git`, or download the ZIP from GitHub and unpack it), then run the start script for your system.
 
 | System | Command |
 |---|---|

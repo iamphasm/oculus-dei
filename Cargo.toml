@@ -1,0 +1,32 @@
+[package]
+name = "oculus-dei"
+version = "1.0.0"
+edition = "2021"
+build = "build.rs"
+description = "Oculus Dei - Network Assesment Tool (v1.0 by IamPhasm)"
+
+[[bin]]
+name = "oculus-dei"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui = "0.31"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ureq = { version = "2", features = ["json"] }
+roxmltree = "0.20"
+regex = "1"
+chrono = "0.4"
+png = "0.17"
+printpdf = "0.7"
+dns-lookup = "2"
+
+[build-dependencies]
+png = "0.17"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 2

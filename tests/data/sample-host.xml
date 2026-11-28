@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Made-up sample (documentation addresses only) used by the parser tests. -->
+<nmaprun scanner="nmap" args="nmap -sT -sV -Pn -T4 --top-ports 200 --script http-title,ssl-cert -oX - 192.0.2.10" start="1795388497" startstr="Mon Nov 23 00:01:37 2026" version="7.80" xmloutputversion="1.04">
+<scaninfo type="connect" protocol="tcp" numservices="200" services="1-1000"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1795388497" endtime="1795388683"><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.0.2.10" addrtype="ipv4"/>
+<address addr="00:00:5E:00:53:0A" addrtype="mac" vendor="Example Systems"/>
+<hostnames>
+<hostname name="web01.example" type="PTR"/>
+</hostnames>
+<ports><extraports state="closed" count="194">
+<extrareasons reason="conn-refused" count="194"/>
+</extraports>
+<port protocol="tcp" portid="22"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="ssh" product="OpenSSH" version="8.9p1" method="probed" conf="10"/></port>
+<port protocol="tcp" portid="80"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="http" product="Apache httpd" version="2.4.49" method="probed" conf="10"/><script id="http-title" output="Example intranet"/></port>
+<port protocol="tcp" portid="443"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="https" product="Apache httpd" version="2.4.49" method="probed" conf="10"/><script id="ssl-cert" output="Subject: commonName=web01.example/organizationName=Example"/></port>
+<port protocol="tcp" portid="445"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="microsoft-ds" method="table" conf="3"/></port>
+<port protocol="tcp" portid="3389"><state state="open" reason="syn-ack" reason_ttl="0"/><service name="tcpwrapped" method="probed" conf="8"/></port>
+<port protocol="tcp" portid="9999"><state state="filtered" reason="no-response" reason_ttl="0"/><service name="abyss" method="table" conf="3"/></port>
+</ports>
+<times srtt="125" rttvar="73" to="100000"/>
+</host>
+<runstats><finished time="1795388683" timestr="Mon Nov 23 00:04:43 2026" elapsed="185.86" summary="Nmap done at Mon Nov 23 00:04:43 2026; 1 IP address (1 host up) scanned in 185.86 seconds" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

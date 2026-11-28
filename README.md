@@ -1,0 +1,118 @@
+<div align="center">
+
+<img src="assets/logo-dark-ui.png" alt="Oculus Dei" width="360">
+
+# Oculus Dei
+
+**Local network inventory and vulnerability scanner built on Nmap**
+
+v1.0 by IamPhasm · Rust · egui · Windows, Linux, macOS
+
+</div>
+
+Oculus Dei discovers the devices on your network, finds open ports and services, and enriches them with CVE data so you can see what is exposed and what to fix first.
+
+> [!WARNING]
+> Only scan networks you own or are explicitly authorized to assess.
+
+## Features
+
+- **Device discovery and inventory**: Nmap-based scans with OS detection, MAC vendor lookup and automatic device-type classification.
+- **CVE enrichment**: CIRCL Vulnerability-Lookup, NVD, CISA KEV (known exploited) and FIRST EPSS (exploit probability).
+- **Network map** with a BSI IT-Grundschutz (NET) architecture check and score.
+- **Traffic monitor**: shows which local process talks to which remote address, matched against IP blocklists (FireHOL, Spamhaus, Emerging Threats).
+- **Events and alerts** for new and changed devices.
+- **Scheduler** for recurring scans.
+- **PDF reports**: network security report with inventory per subnet and a CVE action plan, plus an events export.
+
+## Requirements
+
+- [Nmap](https://nmap.org/download.html)
+- [Rust](https://rustup.rs) and a C/C++ toolchain, only if you build from source (the start scripts can install these for you)
+
+## Install
+
+Get the source (`git clone <repo-url>`, or download the ZIP from GitHub and unpack it), then run the start script for your system.
+
+| System | Command |
+|---|---|
+| Windows 10/11 | double-click `start_windows.bat` |
+| Linux | `bash start_linux.sh` |
+| macOS | `bash start_macos.sh` |
+
+On the first start the script:
+
+1. Checks for Nmap and Rust and skips whatever is already installed. For anything missing it offers to install it (winget on Windows; apt, dnf, pacman or zypper on Linux; Homebrew on macOS).
+2. Builds the app with `cargo build --release`. This takes a few minutes. Build output goes to `setup-last.log`.
+3. Opens the app.
+
+Later starts take a few seconds. If a prebuilt `oculus-dei(.exe)` sits next to the start script, it is used directly and nothing is built.
+
+### Windows install and shortcuts
+
+After the first build, the script asks whether to install the app to `%USERPROFILE%\.oculus` and add shortcuts to the Start menu and desktop.
+
+- **Yes:** copies `oculus-dei.exe` to that folder, creates the shortcuts and starts the app. Later rebuilds update the installed copy.
+- **No:** opens the build folder (`target\release`) in Explorer. Run `oculus-dei.exe` from there.
+
+The script also asks once for administrator rights, which Nmap needs for OS detection and UDP scans. Use `--no-admin` to skip that.
+
+### Script options
+
+| Option | Effect |
+|---|---|
+| `--no-run` | prepare and build only, don't open the app (and skip the Windows install question) |
+| `--no-admin` | Windows only: don't ask for administrator rights |
+
+> [!NOTE]
+> Without root or administrator rights, scans use Nmap's connect scan and skip OS detection and UDP.
+
+### Manual build
+
+```sh
+cargo build --release
+./target/release/oculus-dei
+```
+
+On Linux and macOS the binary stays in `target/release`; the scripts don't install it elsewhere.
+
+## NVD API key
+
+NVD enrichment works without a key but is slow (requests are spaced 6 s apart). With a free key the spacing drops to 0.6 s.
+
+1. Request a key at <https://nvd.nist.gov/developers/request-an-api-key>.
+2. In Oculus Dei open **Settings → API keys – NVD** (or click **Set NVD API key** under the NVD enrichment switch).
+3. Paste the key, press **Save key**, then **Test key**.
+
+The `NVD_API_KEY` environment variable, when set, overrides the saved key. The key is sent only to `services.nvd.nist.gov`, in the `apiKey` header.
+
+## Your data stays local
+
+Scan results, settings and your NVD API key are stored only in your user folder, never in the project folder:
+
+| System | Location |
+|---|---|
+| Windows | `%APPDATA%\OculusDei` |
+| Linux / macOS | `~/.oculus-dei` |
+
+Set `OCULUS_DEI_DATA` to use a different folder. The key is stored in `state.json` (field `nvd_api_key`).
+
+## Project layout
+
+| Path | Purpose |
+|---|---|
+| `src/scan.rs` | Nmap scan profiles, XML parsing, scan runner |
+| `src/cve.rs` | CVE, KEV and EPSS enrichment |
+| `src/classify.rs` | Device type detection |
+| `src/bsi.rs` | BSI IT-Grundschutz check and score |
+| `src/traffic.rs`, `src/blocklist.rs` | Traffic monitor and IP blocklists |
+| `src/report.rs` | PDF reports |
+| `src/core.rs`, `src/model.rs` | Shared state, persistence and data types |
+| `src/ui*.rs`, `src/theme.rs` | egui interface |
+| `tests/data/` | Sample Nmap XML used by tests |
+
+Run the tests with `cargo test`.
+
+## Credits
+
+Oculus Dei uses, but does not include, Nmap, the NVD API, CIRCL Vulnerability-Lookup, CISA KEV, FIRST EPSS and optional blocklists from FireHOL, Spamhaus and Emerging Threats, each under its own terms. This product uses the NVD API but is not endorsed or certified by the NVD.

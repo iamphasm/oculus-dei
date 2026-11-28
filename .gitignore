@@ -1,0 +1,6 @@
+# Build output and local files - never uploaded
+/target/
+/shots/
+/github/
+setup-last.log
+.mirror-source

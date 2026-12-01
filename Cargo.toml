@@ -1,6 +1,6 @@
 [package]
 name = "oculus-dei"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 build = "build.rs"
 description = "Oculus Dei - Network Assesment Tool (v1.0 by IamPhasm)"
@@ -21,6 +21,7 @@ chrono = "0.4"
 png = "0.17"
 printpdf = "0.7"
 dns-lookup = "2"
+sha2 = "0.10"
 
 [build-dependencies]
 png = "0.17"

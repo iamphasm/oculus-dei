@@ -29,6 +29,7 @@ pub enum Section {
     Blocklists,
     History,
     System,
+    Updates,
 }
 
 pub struct App {
@@ -76,6 +77,7 @@ pub struct App {
     pub clear_reports: bool,
     pub clear_events: bool,
     pub sys_info: Arc<Mutex<Option<(Option<String>, Option<String>)>>>,
+    pub update: crate::update::UpdateShared,
     // housekeeping
     pub screenshot: Option<PathBuf>,
     pub frame: u64,
@@ -99,7 +101,15 @@ impl App {
         apply(&cc.egui_ctx, design, dark);
         let (net, _) = crate::netinfo::local_network();
         let sched_ranges = core.scheduler.ranges.join(", ");
+        let auto_update = core.settings.auto_update_check;
         let shared: Shared = Arc::new(Mutex::new(core));
+        let update: crate::update::UpdateShared = Default::default();
+        if screenshot.is_none() {
+            crate::update::cleanup_old();
+            if auto_update {
+                crate::update::start_check(&update);
+            }
+        }
         // Developer switches for screenshots of other screens: OCULUS_DEI_TAB / OCULUS_DEI_SECTION.
         let tab = match std::env::var("OCULUS_DEI_TAB").unwrap_or_default().as_str() {
             "hosts" => Tab::Hosts,
@@ -117,6 +127,7 @@ impl App {
             "blocklists" => Some(Section::Blocklists),
             "history" => Some(Section::History),
             "system" => Some(Section::System),
+            "updates" => Some(Section::Updates),
             _ => None,
         };
         let settings_open = section.is_some() || std::env::var("OCULUS_DEI_SECTION").map(|s| s == "home").unwrap_or(false);
@@ -162,6 +173,7 @@ impl App {
             clear_reports: false,
             clear_events: false,
             sys_info: Arc::new(Mutex::new(None)),
+            update,
             screenshot,
             frame: 0,
             shot_requested: false,
@@ -775,6 +787,7 @@ impl eframe::App for App {
                     ui.vertical(|ui| {
                         ui.set_width(content);
                         ui.add_space(18.0);
+                        self.update_bar(ui);
                         self.notice_bar(ui);
                         match (self.tab, design) {
                             (Tab::Scan, Design::Standard) => self.standard_main(ui),
@@ -795,7 +808,7 @@ impl eframe::App for App {
         let busy = {
             let c = self.shared.lock().unwrap();
             c.scan.running || c.traffic.running
-        };
+        } || matches!(self.update.lock().unwrap().phase, crate::update::Phase::Checking | crate::update::Phase::Installing);
         if self.screenshot.is_some() {
             ctx.request_repaint();
         } else if busy {
@@ -812,6 +825,10 @@ impl eframe::App for App {
             let mut c = self.shared.lock().unwrap();
             c.traffic.running = false;
             c.save();
+            drop(c);
+            if self.update.lock().unwrap().restart {
+                crate::update::spawn_new_instance();
+            }
         }
     }
 }

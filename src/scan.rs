@@ -598,7 +598,7 @@ fn scan_host(
     done: &Arc<AtomicUsize>,
 ) -> Vec<Device> {
     let slot = shared.lock().unwrap().log(format!("  START  ({}/{total})  {host}  (Discovery 0%)", idx + 1), LogCls::Info);
-    // SYN scan (-sS) only with root on Linux/macOS; connect scan (-sT) on Windows or without root.
+    // SYN scan (-sS) only with root on Linux/macOS; connect scan (-sT) on Windows or without root.
     let root = is_root();
     let mut args: Vec<String> = vec![if root { "-sS" } else { "-sT" }.into()];
     // HIGH+ asks for SYN+UDP; without raw sockets the connect scan is kept.

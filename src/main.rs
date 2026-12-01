@@ -17,6 +17,8 @@ mod ui_about;
 mod ui_scan;
 mod ui_settings;
 mod ui_tabs;
+mod ui_update;
+mod update;
 
 use std::path::PathBuf;
 

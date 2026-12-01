@@ -76,6 +76,12 @@ cargo build --release
 
 On Linux and macOS the binary stays in `target/release`; the scripts don't install it elsewhere.
 
+## Updates
+
+Oculus Dei checks GitHub for a newer release when it starts. If there is one, a banner appears at the top with **Update now** and **Details**. The update is downloaded, checked against the release's `SHA256SUMS` file and installed over the running program; press **Restart now** to use it. You can check by hand, or turn the startup check off, under **Settings → Updates**. The only request sent is the one to `api.github.com`.
+
+For maintainers: pushing a tag such as `v1.1` runs `.github/workflows/release.yml`, which builds Windows, Linux and macOS programs and attaches them with `SHA256SUMS` to the release. The file names (`oculus-dei-<os>-<arch>[.exe]`) must not change, because the updater looks for them. Raise `version` in `Cargo.toml` to match the tag.
+
 ## NVD API key
 
 NVD enrichment works without a key but is slow (requests are spaced 6 s apart). With a free key the spacing drops to 0.6 s.

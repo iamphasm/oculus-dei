@@ -30,6 +30,7 @@ impl App {
                 Some(Section::Blocklists) => "Blocklist feeds",
                 Some(Section::History) => "Scan history & saved reports",
                 Some(Section::System) => "System check & diagnostics",
+                Some(Section::Updates) => "Updates",
             };
             ui.label(RichText::new(title).font(semibold(17.0)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -48,6 +49,7 @@ impl App {
             Some(Section::Blocklists) => self.blocklists_ui(ui),
             Some(Section::History) => self.history_ui(ui),
             Some(Section::System) => self.system_ui(ui),
+            Some(Section::Updates) => self.updates_ui(ui),
         });
     }
 
@@ -60,6 +62,7 @@ impl App {
             (Section::Scheduler, "⏱ Scheduler & auto-scan", "Interval, daily or weekly scans · new-device and CVE alerts".to_string()),
             (Section::Blocklists, "⛔ Blocklist feeds", "FireHOL / Spamhaus / Emerging Threats · custom entries · IP lookup".to_string()),
             (Section::History, "📁 Scan history & saved reports", "Past scans · archived PDF reports · clear all previous scans".to_string()),
+            (Section::Updates, "⬆ Updates", self.update_summary()),
             (Section::System, "🔧 System check & diagnostics", "Nmap status · port lists · KEV catalog · data folder".to_string()),
         ];
         for (s, title, sub) in cards {

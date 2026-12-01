@@ -12,6 +12,16 @@ const H: f32 = 297.0;
 const LEFT: f32 = 15.0;
 const BOTTOM: f32 = 18.0;
 
+type Rgbf = (f32, f32, f32);
+// Colors taken from the logo: bright cyan ("Dei", eye ring) and the deep navy of the eye.
+const CYAN: Rgbf = (0.22, 0.78, 0.85);
+const NAVY_BAND: Rgbf = (0.0, 0.063, 0.102);
+const NAVY: Rgbf = (0.0, 0.125, 0.188);
+const TEAL: Rgbf = (0.04, 0.45, 0.53);
+const TINT: Rgbf = (0.92, 0.97, 0.98);
+const BAND_H: f32 = 34.0;
+static LOGO_PNG: &[u8] = include_bytes!("../assets/oculus_dei_horizontal_dark.png");
+
 fn ascii(s: &str) -> String {
     s.chars()
         .map(|c| match c {
@@ -113,8 +123,8 @@ impl Pdf {
     fn heading(&mut self, t: &str) {
         self.need(14.0);
         self.y -= 4.0;
-        self.rect(LEFT, self.y - 6.5, W - 2.0 * LEFT, 7.5, (0.05, 0.12, 0.2));
-        self.text_at(t, 11.0, LEFT + 2.0, self.y - 4.5, true, (0.0, 0.9, 1.0));
+        self.rect(LEFT, self.y - 6.5, W - 2.0 * LEFT, 7.5, NAVY);
+        self.text_at(t, 11.0, LEFT + 2.0, self.y - 4.5, true, CYAN);
         self.y -= 9.0;
     }
 
@@ -123,7 +133,7 @@ impl Pdf {
         let lh = size * 0.5 + 1.2;
         self.need(lh);
         if shade {
-            self.rect(LEFT, self.y - lh + 0.4, W - 2.0 * LEFT, lh, (0.93, 0.95, 0.97));
+            self.rect(LEFT, self.y - lh + 0.4, W - 2.0 * LEFT, lh, TINT);
         }
         self.y -= lh;
         let mut x = LEFT + 1.0;
@@ -135,10 +145,66 @@ impl Pdf {
         }
     }
 
+    /// Title band with the logo (drawn over the band color) and the lines of text beside it.
+    fn logo_band(&mut self, title: &str, lines: &[String]) {
+        self.rect(0.0, H - BAND_H, W, BAND_H, NAVY_BAND);
+        self.rect(0.0, H - BAND_H - 0.8, W, 0.8, CYAN);
+        let logo_h = 27.0;
+        let text_x = match logo_image() {
+            Some(img) => {
+                let dpi = img.image.height.0 as f32 * 25.4 / logo_h;
+                let w_mm = img.image.width.0 as f32 / dpi * 25.4;
+                img.add_to_layer(
+                    self.layer.clone(),
+                    ImageTransform { translate_x: Some(Mm(LEFT - 3.0)), translate_y: Some(Mm(H - BAND_H + (BAND_H - logo_h) / 2.0)), dpi: Some(dpi), ..Default::default() },
+                );
+                LEFT - 3.0 + w_mm + 6.0
+            }
+            None => {
+                self.text_at("Oculus Dei", 22.0, LEFT, H - 15.0, true, CYAN);
+                LEFT + 60.0
+            }
+        };
+        self.text_at(title, 15.0, text_x, H - 14.0, true, CYAN);
+        for (i, l) in lines.iter().enumerate() {
+            self.text_at(l, 8.0, text_x, H - 20.5 - i as f32 * 4.2, false, (0.72, 0.84, 0.88));
+        }
+        self.y = H - BAND_H - 6.0;
+    }
+
     fn save(self, path: &Path) -> Result<(), String> {
         let f = std::fs::File::create(path).map_err(|e| e.to_string())?;
         self.doc.save(&mut BufWriter::new(f)).map_err(|e| e.to_string())
     }
+}
+
+/// The logo as a PDF image, flattened onto the title band color so no transparency is needed.
+fn logo_image() -> Option<Image> {
+    let mut reader = png::Decoder::new(LOGO_PNG).read_info().ok()?;
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).ok()?;
+    if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
+        return None;
+    }
+    let bg = [(NAVY_BAND.0 * 255.0) as f32, (NAVY_BAND.1 * 255.0) as f32, (NAVY_BAND.2 * 255.0) as f32];
+    let mut rgb = Vec::with_capacity(info.width as usize * info.height as usize * 3);
+    for px in buf[..info.buffer_size()].chunks_exact(4) {
+        let a = px[3] as f32 / 255.0;
+        for k in 0..3 {
+            rgb.push((px[k] as f32 * a + bg[k] * (1.0 - a)).round() as u8);
+        }
+    }
+    Some(Image::from(ImageXObject {
+        width: Px(info.width as usize),
+        height: Px(info.height as usize),
+        color_space: ColorSpace::Rgb,
+        bits_per_component: ColorBits::Bit8,
+        interpolate: true,
+        image_data: rgb,
+        image_filter: None,
+        clipping_bbox: None,
+        smask: None,
+    }))
 }
 
 fn sev_rgb(s: &str) -> (f32, f32, f32) {
@@ -153,24 +219,23 @@ fn sev_rgb(s: &str) -> (f32, f32, f32) {
 
 pub fn network_report(path: &Path, devices: &[Device], scan_time: &str, mode: Option<PortMode>) -> Result<(), String> {
     let mut p = Pdf::new("Network Security Report", "Oculus Dei - Network Assesment Tool - for authorized use on networks you own or are permitted to assess")?;
-    // Title band
-    p.rect(0.0, H - 30.0, W, 30.0, (0.03, 0.05, 0.07));
-    p.text_at("Oculus Dei", 22.0, LEFT, H - 15.0, true, (0.0, 0.9, 1.0));
-    p.text_at("Network Assesment Tool  -  Network Security Report", 10.0, LEFT, H - 22.0, false, (0.75, 0.85, 0.9));
-    p.text_at(
-        &format!("Generated: {}    Scan time: {}    Port profile: {}", now_dmy(), if scan_time.is_empty() { "-" } else { scan_time }, mode.map(|m| m.title()).unwrap_or("-")),
-        8.0, LEFT, H - 27.0, false, (0.6, 0.7, 0.8),
+    p.logo_band(
+        "Network Security Report",
+        &[
+            format!("Generated: {}", now_dmy()),
+            format!("Scan time: {}", if scan_time.is_empty() { "-" } else { scan_time }),
+            format!("Port profile: {}", mode.map(|m| m.title()).unwrap_or("-")),
+        ],
     );
-    p.y = H - 36.0;
 
     let total = devices.len();
     let vuln = devices.iter().filter(|d| !d.cves.is_empty()).count();
     let ports: usize = devices.iter().map(|d| d.ports.len()).sum();
-    let kpis = [("DEVICES", total, (0.0, 0.6, 0.75)), ("NO CVEs", total - vuln, (0.15, 0.6, 0.1)), ("WITH CVEs", vuln, (0.8, 0.15, 0.15)), ("OPEN PORTS", ports, (0.85, 0.5, 0.0))];
+    let kpis = [("DEVICES", total, TEAL), ("NO CVEs", total - vuln, (0.15, 0.6, 0.1)), ("WITH CVEs", vuln, (0.8, 0.15, 0.15)), ("OPEN PORTS", ports, (0.85, 0.5, 0.0))];
     let bw = (W - 2.0 * LEFT - 9.0) / 4.0;
     for (i, (label, n, c)) in kpis.iter().enumerate() {
         let x = LEFT + i as f32 * (bw + 3.0);
-        p.rect(x, p.y - 18.0, bw, 18.0, (0.94, 0.96, 0.98));
+        p.rect(x, p.y - 18.0, bw, 18.0, TINT);
         p.text_at(&n.to_string(), 18.0, x + 3.0, p.y - 10.0, true, *c);
         p.text_at(label, 7.0, x + 3.0, p.y - 15.5, false, (0.35, 0.4, 0.45));
     }
@@ -201,7 +266,7 @@ pub fn network_report(path: &Path, devices: &[Device], scan_time: &str, mode: Op
         let wc = list.iter().filter(|d| !d.cves.is_empty()).count();
         p.need(12.0);
         p.y -= 2.0;
-        p.para(&format!("{net}  -  {} hosts online, {wc} with CVEs", list.len()), 9.5, true, (0.0, 0.35, 0.5));
+        p.para(&format!("{net}  -  {} hosts online, {wc} with CVEs", list.len()), 9.5, true, TEAL);
         let hdr: Vec<(&str, f32)> = cols.to_vec();
         p.row(&hdr, 7.5, true, (0.2, 0.25, 0.3), false);
         for (i, d) in list.iter().enumerate() {
@@ -265,9 +330,7 @@ pub fn network_report(path: &Path, devices: &[Device], scan_time: &str, mode: Op
 
 pub fn events_report(path: &Path, events: &[Event], filter_desc: &str) -> Result<(), String> {
     let mut p = Pdf::new("Event log", "Oculus Dei - Network Assesment Tool - event log export")?;
-    p.text_at("Oculus Dei - Event log", 16.0, LEFT, p.y - 4.0, true, (0.0, 0.45, 0.6));
-    p.y -= 10.0;
-    p.para(&format!("Generated {}   Filter: {}   {} events", now_dmy(), filter_desc, events.len()), 8.0, false, (0.3, 0.3, 0.3));
+    p.logo_band("Event log", &[format!("Generated: {}", now_dmy()), format!("Filter: {}", filter_desc), format!("{} events", events.len())]);
     let count = |s: &str| events.iter().filter(|e| e.severity == s).count();
     p.para(&format!("Critical: {}   Error: {}   Warn: {}   Info: {}", count("critical"), count("error"), count("warn"), count("info")), 9.0, true, (0.1, 0.1, 0.1));
     p.y -= 2.0;

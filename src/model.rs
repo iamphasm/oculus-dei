@@ -321,6 +321,9 @@ pub struct Settings {
     pub prefer_nvd_with_key: bool,
     #[serde(default)]
     pub nmap_path: String,
+    /// Look for a newer release when the program starts.
+    #[serde(default = "yes")]
+    pub auto_update_check: bool,
     #[serde(default = "three")]
     pub max_reports: usize,
     /// How the tool looks: Standard or Advanced (Settings > Design).
@@ -353,6 +356,7 @@ impl Default for Settings {
             nvd_api_key: String::new(),
             prefer_nvd_with_key: true,
             nmap_path: String::new(),
+            auto_update_check: true,
             design: Design::Standard,
             dark: None,
             max_reports: 3,

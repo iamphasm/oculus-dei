@@ -1,0 +1,67 @@
+# Builds the program for each system and attaches it to a GitHub release, together with
+# SHA256SUMS. The in-app updater downloads these files (see src/update.rs).
+#
+# Names must stay "oculus-dei-<os>-<arch>[.exe]" - the updater looks for exactly these.
+#
+# Run it by pushing a tag (git tag v1.1 && git push origin v1.1), or from the Actions tab
+# with the tag of an existing release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach files to (e.g. v1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, asset: oculus-dei-windows-x86_64.exe, bin: oculus-dei.exe }
+          - { os: ubuntu-latest, asset: oculus-dei-linux-x86_64, bin: oculus-dei }
+          - { os: macos-14, asset: oculus-dei-macos-aarch64, bin: oculus-dei }
+          - { os: macos-13, asset: oculus-dei-macos-x86_64, bin: oculus-dei }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+      - run: cargo build --release
+      - name: Rename
+        shell: bash
+        run: cp "target/release/${{ matrix.bin }}" "${{ matrix.asset }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum oculus-dei-* > SHA256SUMS && cat SHA256SUMS
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Oculus Dei $TAG" --generate-notes
+          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber

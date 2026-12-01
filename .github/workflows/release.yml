@@ -27,8 +27,8 @@ jobs:
         include:
           - { os: windows-latest, asset: oculus-dei-windows-x86_64.exe, bin: oculus-dei.exe }
           - { os: ubuntu-latest, asset: oculus-dei-linux-x86_64, bin: oculus-dei }
-          - { os: macos-14, asset: oculus-dei-macos-aarch64, bin: oculus-dei }
-          - { os: macos-13, asset: oculus-dei-macos-x86_64, bin: oculus-dei }
+          - { os: macos-latest, asset: oculus-dei-macos-aarch64, bin: oculus-dei }
+          - { os: macos-15-intel, asset: oculus-dei-macos-x86_64, bin: oculus-dei }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

@@ -6,7 +6,7 @@
 
 **Local network inventory and vulnerability scanner built on Nmap**
 
-v1.0 by IamPhasm · Rust · egui · Windows, Linux, macOS
+v1.2 by IamPhasm · Rust · egui · Windows, Linux, macOS
 
 </div>
 
@@ -23,7 +23,11 @@ Oculus Dei discovers the devices on your network, finds open ports and services,
 - **Traffic monitor**: shows which local process talks to which remote address, matched against IP blocklists (FireHOL, Spamhaus, Emerging Threats).
 - **Events and alerts** for new and changed devices.
 - **Scheduler** for recurring scans.
-- **PDF reports**: network security report with inventory per subnet and a CVE action plan, plus an events export.
+- **PDF reports**: network security report with inventory per subnet and a CVE action plan, plus an events export, with the Oculus Dei logo and colors.
+- **Two layouts** (Standard and Advanced), both dark, under **Settings → Design**.
+- **In-app updates**: checks GitHub for a newer release on startup and installs it with a click (see [Updates](#updates)).
+
+See [`changes.md`](changes.md) for the full version history.
 
 ## Requirements
 

@@ -1,0 +1,49 @@
+# Changes
+
+All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
+and the project uses [semantic versioning](https://semver.org).
+
+## [1.2.0] - 2026-12-05
+
+### Added
+- This changelog (`changes.md`).
+
+### Changed
+- README reorganized with a fuller feature list and a pointer to the version history.
+
+## [1.1.0] - 2026-12-01
+
+### Added
+- **In-app updates.** Oculus Dei checks GitHub Releases on startup and shows a banner when a newer
+  version exists. The update downloads the release binary for your system, verifies it against the
+  release's `SHA256SUMS`, installs over the running program and restarts. **Settings -> Updates** checks
+  by hand and turns the startup check off. The only request sent is the one to `api.github.com`.
+- **Release workflow** (`.github/workflows/release.yml`): each tag builds Windows, Linux and macOS
+  (Apple silicon and Intel) programs and attaches them with `SHA256SUMS` to the release.
+- **Windows install.** After the first build the start script offers to install the app to
+  `%USERPROFILE%\.oculus` with Start-menu and desktop shortcuts.
+- **ASCII logo banner** in the start scripts (`ascii.txt`).
+
+### Changed
+- **PDF reports** use the horizontal Oculus Dei logo and the logo's colors (cyan and navy).
+
+## [1.0.0] - 2026-11-28
+
+### Added
+- **Device discovery and inventory** with Nmap: OS detection, MAC vendor lookup and automatic
+  device-type classification.
+- **CVE enrichment** from CIRCL Vulnerability-Lookup, NVD, CISA KEV (known exploited) and FIRST EPSS
+  (exploit probability).
+- **Network map** with a BSI IT-Grundschutz (NET) architecture check and score.
+- **Traffic monitor**: which local process talks to which remote address, matched against IP blocklists
+  (FireHOL, Spamhaus, Emerging Threats).
+- **Events and alerts** for new and changed devices.
+- **Scheduler** for interval, daily or weekly scans.
+- **PDF reports**: a network security report with inventory per subnet and a CVE action plan, plus an
+  events export.
+- **Two layouts**, Standard and Advanced, both dark (**Settings -> Design**).
+- **NVD API key** support for faster CVE lookups.
+- **Clear all previous scans** with a choice of what else to forget (**Settings -> Scan history**).
+- **About page** listing every screen and function.
+- **Oculus Dei branding**: the eye icon and the horizontal logo.
+- **One-click start scripts** for Windows, Linux and macOS that install dependencies, build and launch.

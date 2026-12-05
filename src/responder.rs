@@ -53,11 +53,31 @@ pub fn bundled_responder() -> Option<String> {
     None
 }
 
+/// If `path` is a folder, look for the Responder program inside it. The common slip is saving the
+/// install/extract folder (e.g. `...\Responder-Windows\binaries`) instead of the program itself;
+/// spawning a directory on Windows fails with "Access is denied" (os error 5), not "not found".
+fn resolve_in_dir(dir: &Path) -> Option<String> {
+    for name in ["Responder.exe", "Responder.py", "Responder"] {
+        let cand = dir.join(name);
+        if cand.is_file() {
+            return Some(cand.to_string_lossy().to_string());
+        }
+    }
+    None
+}
+
 /// Find the Responder program: the saved path, the bundled copy, then common install folders and PATH.
 pub fn find_responder(custom: &str) -> Option<String> {
     let c = custom.trim();
-    if !c.is_empty() && Path::new(c).exists() {
-        return Some(c.to_string());
+    if !c.is_empty() {
+        let p = Path::new(c);
+        if p.is_dir() {
+            if let Some(found) = resolve_in_dir(p) {
+                return Some(found);
+            }
+        } else if p.exists() {
+            return Some(c.to_string());
+        }
     }
     if let Some(b) = bundled_responder() {
         return Some(b);
@@ -108,13 +128,30 @@ fn logs_dir(path: &str) -> Option<PathBuf> {
 
 /// Build (program, args, working directory) for the Responder run.
 fn command(opts: &ResponderOpts) -> (String, Vec<String>, Option<PathBuf>) {
+    command_for(opts, cfg!(windows))
+}
+
+/// `command`, with the target OS passed in so both branches are reachable from tests on any host.
+///
+/// The compiled Windows build we point people to (github.com/lgandx/Responder-Windows, linked from
+/// this screen) has a different CLI than the cross-platform `Responder.py`: it binds by local IP
+/// address with `-i` (lowercase), not by interface name with `-I`, and it has no `-I` option at all
+/// (running with it fails with "no such option: -I"). Its own `-d` also means something else there
+/// (NBT-NS domain-suffix answers, not DHCP), so the DHCP checkbox is left off for it rather than
+/// silently turning on a different, unrequested behavior. This matches what the "Network interface"
+/// field on this screen already tells Windows users to enter (an IP address, not an interface name).
+/// A `Responder.py` run through `python`/`python3` is always the cross-platform script, so it keeps
+/// `-I` and `-d` on every OS, including Windows.
+fn command_for(opts: &ResponderOpts, windows_target: bool) -> (String, Vec<String>, Option<PathBuf>) {
     let dir = Path::new(&opts.path).parent().map(|p| p.to_path_buf());
-    let (program, mut args) = if opts.path.to_lowercase().ends_with(".py") {
-        (if cfg!(windows) { "python".to_string() } else { "python3".to_string() }, vec![opts.path.clone()])
+    let is_py = opts.path.to_lowercase().ends_with(".py");
+    let (program, mut args) = if is_py {
+        (if windows_target { "python".to_string() } else { "python3".to_string() }, vec![opts.path.clone()])
     } else {
         (opts.path.clone(), vec![])
     };
-    args.push("-I".into());
+    let windows_binary = windows_target && !is_py;
+    args.push(if windows_binary { "-i" } else { "-I" }.into());
     args.push(opts.interface.clone());
     if opts.analyze {
         // Passive: observe only, never answer a query.
@@ -129,7 +166,7 @@ fn command(opts: &ResponderOpts) -> (String, Vec<String>, Option<PathBuf>) {
     if opts.fingerprint {
         args.push("-f".into());
     }
-    if opts.dhcp {
+    if opts.dhcp && !windows_binary {
         args.push("-d".into());
     }
     if opts.verbose {
@@ -254,6 +291,19 @@ fn strip_ansi(s: &str) -> String {
 pub fn start(shared: &Shared, opts: ResponderOpts) -> Result<(), String> {
     if shared.lock().unwrap().responder.running {
         return Err("Responder is already running.".into());
+    }
+    let mut opts = opts;
+    let p = Path::new(&opts.path);
+    if p.is_dir() {
+        match resolve_in_dir(p) {
+            Some(found) => opts.path = found,
+            None => {
+                return Err(format!(
+                    "{} is a folder, not the Responder program. Point the path to the .exe (or Responder.py) inside it.",
+                    opts.path
+                ))
+            }
+        }
     }
     let (program, args, dir) = command(&opts);
     let mut cmd = hidden_command(&program);
@@ -403,6 +453,48 @@ mod tests {
     }
 
     #[test]
+    fn windows_binary_uses_lowercase_i_and_drops_dhcp() {
+        // github.com/lgandx/Responder-Windows's compiled Responder.exe has no -I option at all
+        // ("no such option: -I") and binds by IP with -i instead; its -d means something else.
+        let o = ResponderOpts {
+            path: r"C:\Tools\Responder-Windows\Responder.exe".into(),
+            interface: "192.168.1.50".into(),
+            analyze: true,
+            wpad: true,
+            force_wpad_auth: false,
+            fingerprint: false,
+            dhcp: true,
+            verbose: false,
+        };
+        let (prog, args, _) = command_for(&o, true);
+        assert_eq!(prog, o.path);
+        assert!(args.contains(&"-i".to_string()) && args.contains(&"192.168.1.50".to_string()));
+        assert!(!args.contains(&"-I".to_string()), "must not send -I to the Windows binary: {args:?}");
+        assert!(!args.contains(&"-d".to_string()), "must not send -d to the Windows binary: {args:?}");
+    }
+
+    #[test]
+    fn windows_python_script_keeps_uppercase_i_and_dhcp() {
+        // python Responder.py is the cross-platform script even when run on Windows: it supports -I
+        // and -d as documented, so neither should be swapped out just because the OS is Windows.
+        let o = ResponderOpts {
+            path: r"C:\Tools\Responder\Responder.py".into(),
+            interface: "eth0".into(),
+            analyze: false,
+            wpad: false,
+            force_wpad_auth: false,
+            fingerprint: false,
+            dhcp: true,
+            verbose: false,
+        };
+        let (prog, args, _) = command_for(&o, true);
+        assert_eq!(prog, "python");
+        assert!(args.contains(&"-I".to_string()) && args.contains(&"eth0".to_string()));
+        assert!(args.contains(&"-d".to_string()));
+        assert!(!args.contains(&"-i".to_string()));
+    }
+
+    #[test]
     fn active_command_has_no_analyze_flag() {
         let o = ResponderOpts {
             path: "Responder.exe".into(),
@@ -417,6 +509,38 @@ mod tests {
         let (prog, args, _) = command(&o);
         assert_eq!(prog, "Responder.exe");
         assert!(!args.contains(&"-A".to_string()));
+    }
+
+    #[test]
+    fn find_responder_resolves_directory_to_program_inside() {
+        let dir = std::env::temp_dir().join("oculus-resp-dir-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Responder.exe"), b"stub").unwrap();
+        let found = find_responder(dir.to_string_lossy().as_ref());
+        assert_eq!(found, Some(dir.join("Responder.exe").to_string_lossy().to_string()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn start_rejects_directory_without_program_inside() {
+        let dir = std::env::temp_dir().join("oculus-resp-empty-dir-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let s = core();
+        let o = ResponderOpts {
+            path: dir.to_string_lossy().to_string(),
+            interface: "eth0".into(),
+            analyze: true,
+            wpad: false,
+            force_wpad_auth: false,
+            fingerprint: false,
+            dhcp: false,
+            verbose: false,
+        };
+        let err = start(&s, o).unwrap_err();
+        assert!(err.contains("folder"), "unexpected error: {err}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Live: run a stand-in "Responder" (a tiny Python that prints capture lines) through

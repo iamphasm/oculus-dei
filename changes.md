@@ -3,6 +3,24 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.3.1] - 2026-12-06
+
+### Fixed
+- **Responder on Windows**: fixed `error: no such option: -I` with the official compiled
+  Responder.exe (github.com/lgandx/Responder-Windows). That build's CLI differs from the
+  cross-platform `Responder.py`: it binds by local IP with `-i` (lowercase), not by interface name
+  with `-I`, and has no `-I` option at all. Oculus Dei now sends `-i` to that binary and leaves its
+  DHCP checkbox off for it, since that build's `-d` means something unrelated (NBT-NS domain-suffix
+  answers, not DHCP) rather than silently doing something other than asked. A `Responder.py` run
+  through `python`/`python3` keeps `-I`/`-d` on every OS, since that one is always the real
+  cross-platform script.
+- **Responder path set to a folder**: if the saved Responder path is a directory (a common slip,
+  e.g. pointing at the Responder-Windows extract/`binaries` folder instead of the `.exe` inside it),
+  Oculus Dei now looks inside it for `Responder.exe` / `Responder.py` / `Responder` and uses that
+  instead of handing the folder to the OS, which failed on Windows with a bare "Access is denied"
+  (os error 5) with no indication why. If nothing recognizable is inside, it now says so plainly
+  instead of passing through the raw OS error.
+
 ## [1.3.0] - 2026-12-05
 
 ### Added

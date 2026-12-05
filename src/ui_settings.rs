@@ -727,7 +727,7 @@ impl App {
                     open_external(&dir.to_string_lossy());
                 }
             });
-            ui.label(RichText::new(format!("Oculus Dei - Network Assesment Tool · v1.0 by IamPhasm · {}", if cfg!(windows) { "Windows" } else { std::env::consts::OS })).size(11.0).color(FAINT()));
+            ui.label(RichText::new(format!("Oculus Dei - Network Assesment Tool · v{} by IamPhasm · {}", env!("CARGO_PKG_VERSION"), if cfg!(windows) { "Windows" } else { std::env::consts::OS })).size(11.0).color(FAINT()));
         });
     }
 }

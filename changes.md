@@ -3,6 +3,19 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.3.0] - 2026-12-05
+
+### Added
+- **Responder screen (LLMNR / NBT-NS / mDNS).** Shows which hosts on the network send name lookups.
+  It **defaults to Analyze mode (passive)**: it only listens and reports, and answers nothing. Active
+  poisoning - which answers lookups to capture sign-in hashes - is opt-in, behind a confirmation, and is
+  for networks you own or are explicitly authorized to assess. Oculus Dei launches the external Responder
+  tool you install (https://github.com/lgandx/Responder); it is not bundled and does no poisoning itself.
+- Refinements to the **Advanced layout**: the live network map, host inspector and console.
+
+### Changed
+- The in-app updater is carried through unchanged and keeps working alongside the new features.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

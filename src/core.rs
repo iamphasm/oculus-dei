@@ -36,6 +36,28 @@ pub struct TrafficState {
     pub blocklist_hits: HashSet<String>,
 }
 
+/// State of the Responder integration (it runs the external Responder tool and reads its output).
+#[derive(Default)]
+pub struct ResponderState {
+    pub running: bool,
+    pub analyze_mode: bool,
+    pub started_at: Option<f64>,
+    pub last_error: String,
+    pub logs_dir: Option<PathBuf>,
+    pub console: Vec<LogLine>,
+    pub captures: Vec<Capture>,
+    pub seen_hashes: HashSet<String>,
+    pub poison_count: u64,
+    pub observe_count: u64,
+    /// The running process, kept so it can be stopped.
+    pub child: Option<std::process::Child>,
+    // Carried between console lines while the three-line capture block streams in.
+    pub cur_proto: String,
+    pub cur_type: String,
+    pub cur_client: String,
+    pub cur_user: String,
+}
+
 pub struct Core {
     pub dir: PathBuf,
     pub settings: Settings,
@@ -58,6 +80,7 @@ pub struct Core {
     pub kev_updated: Option<String>,
     pub iana: Option<IanaPorts>,
     pub traffic: TrafficState,
+    pub responder: ResponderState,
     pub dirty: bool,
     pub cache_dirty: bool,
     pub notice: Option<String>,
@@ -178,6 +201,7 @@ impl Core {
             kev_updated: saved.kev_updated,
             iana: saved.iana,
             traffic: TrafficState::default(),
+            responder: ResponderState::default(),
             dirty: false,
             cache_dirty: false,
             notice: None,

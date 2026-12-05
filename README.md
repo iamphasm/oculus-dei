@@ -6,7 +6,7 @@
 
 **Local network inventory and vulnerability scanner built on Nmap**
 
-v1.2 by IamPhasm · Rust · egui · Windows, Linux, macOS
+v1.3 by IamPhasm · Rust · egui · Windows, Linux, macOS
 
 </div>
 
@@ -26,6 +26,7 @@ Oculus Dei discovers the devices on your network, finds open ports and services,
 - **PDF reports**: network security report with inventory per subnet and a CVE action plan, plus an events export, with the Oculus Dei logo and colors.
 - **Two layouts** (Standard and Advanced), both dark, under **Settings → Design**.
 - **In-app updates**: checks GitHub for a newer release on startup and installs it with a click (see [Updates](#updates)).
+- **Responder (LLMNR/NBT-NS/mDNS)**: shows which hosts could have credentials captured; passive by default (see [Responder](#responder)).
 
 See [`changes.md`](changes.md) for the full version history.
 
@@ -86,6 +87,15 @@ Oculus Dei checks GitHub for a newer release when it starts. If there is one, a 
 
 For maintainers: pushing a tag such as `v1.1` runs `.github/workflows/release.yml`, which builds Windows, Linux and macOS programs and attaches them with `SHA256SUMS` to the release. The file names (`oculus-dei-<os>-<arch>[.exe]`) must not change, because the updater looks for them. Raise `version` in `Cargo.toml` to match the tag.
 
+## Responder
+
+The **Responder** screen shows which hosts on the network send LLMNR/NBT-NS/mDNS name lookups that an attacker could answer.
+
+> [!WARNING]
+> It **defaults to Analyze mode (passive)** — it only listens and reports. Active poisoning (answering lookups to capture sign-in hashes) is opt-in, behind a confirmation, and only for networks you own or are explicitly authorized to assess.
+
+Oculus Dei launches the [external Responder tool](https://github.com/lgandx/Responder) you install; it is not bundled and does no poisoning itself. On the Responder screen, set the path to the program (the **Detect** button looks in the usual places), choose the network interface, leave Analyze mode on, and press **Start**. Run as administrator/root, and on Windows have Npcap installed.
+
 ## NVD API key
 
 NVD enrichment works without a key but is slow (requests are spaced 6 s apart). With a free key the spacing drops to 0.6 s.
@@ -116,6 +126,8 @@ Set `OCULUS_DEI_DATA` to use a different folder. The key is stored in `state.jso
 | `src/classify.rs` | Device type detection |
 | `src/bsi.rs` | BSI IT-Grundschutz check and score |
 | `src/traffic.rs`, `src/blocklist.rs` | Traffic monitor and IP blocklists |
+| `src/responder.rs`, `src/ui_responder.rs` | Responder (LLMNR/NBT-NS/mDNS) screen |
+| `src/update.rs`, `src/ui_update.rs` | In-app updater |
 | `src/report.rs` | PDF reports |
 | `src/core.rs`, `src/model.rs` | Shared state, persistence and data types |
 | `src/ui*.rs`, `src/theme.rs` | egui interface |

@@ -63,6 +63,16 @@ const FUNCTIONS: &[(&str, &str, &[(&str, &str)])] = &[
         ],
     ),
     (
+        "Responder",
+        "Runs the external Responder tool to see who could have their sign-in captured on this network. Oculus Dei launches the tool you install; it does not poison anything itself.",
+        &[
+            ("Responder tool", "On Linux and macOS the start scripts fetch Responder (github.com/lgandx/Responder) and the app finds it automatically. On Windows, get Responder-Windows and point to Responder.exe, run Oculus Dei as administrator and have Npcap installed."),
+            ("Analyze mode", "The default: Responder only listens and reports which hosts send LLMNR, NBT-NS or mDNS name lookups that an attacker could answer. It never replies, so nothing on the network is affected."),
+            ("Active poisoning", "Turn Analyze mode off to let Responder answer those lookups and capture the sign-in hashes that result. Use only on networks you are authorized to assess; this is an active attack technique."),
+            ("Live console & captures", "Responder's output as it runs, a table of any captured accounts and hashes, and counts of answered or observed lookups. Captures stay in memory; Responder's own logs are in its logs folder."),
+        ],
+    ),
+    (
         "Events",
         "Everything the tool noticed.",
         &[
@@ -95,7 +105,7 @@ impl App {
                 ui.add_space(18.0);
                 ui.vertical(|ui| {
                     ui.label(strong(APP_TITLE, 20.0));
-                    ui.label(RichText::new("Version 1.0 · by IamPhasm").size(13.5).color(BODY()));
+                    ui.label(RichText::new(format!("Version {} · by IamPhasm", env!("CARGO_PKG_VERSION"))).size(13.5).color(BODY()));
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new("A local network inventory and vulnerability scanner. It finds the devices on networks you are allowed to assess, shows what they expose, looks up known security flaws and helps you decide what to fix first. Your scan data stays on this computer.")
@@ -117,6 +127,7 @@ impl App {
                         "Hosts" => Some(Tab::Hosts),
                         "Map" => Some(Tab::Map),
                         "Traffic" => Some(Tab::Traffic),
+                        "Responder" => Some(Tab::Responder),
                         "Events" => Some(Tab::Events),
                         _ => None,
                     };

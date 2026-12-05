@@ -165,7 +165,7 @@ impl App {
     fn nav_items(&mut self, ui: &mut egui::Ui, advanced: bool) {
         let alerts = self.shared.lock().unwrap().unacked_alerts();
         let bar_bottom = ui.max_rect().bottom();
-        for (t, name) in [(Some(Tab::Scan), "Scan"), (Some(Tab::Hosts), "Hosts"), (Some(Tab::Map), "Map"), (Some(Tab::Traffic), "Traffic"), (Some(Tab::Events), "Events"), (None, "Settings"), (Some(Tab::About), "About")] {
+        for (t, name) in [(Some(Tab::Scan), "Scan"), (Some(Tab::Hosts), "Hosts"), (Some(Tab::Map), "Map"), (Some(Tab::Traffic), "Traffic"), (Some(Tab::Responder), "Responder"), (Some(Tab::Events), "Events"), (None, "Settings"), (Some(Tab::About), "About")] {
             let active = match t {
                 Some(t) => self.tab == t && !self.settings_open,
                 None => self.settings_open,
@@ -245,8 +245,8 @@ impl App {
             logo(ui, 40.0).on_hover_text(APP_TITLE);
         });
         // Centred tabs (pushed right of the brand on narrow windows).
-        let nav_w = 510.0;
-        let cx = full.center().x.max(full.left() + 220.0 + nav_w / 2.0);
+        let nav_w = 600.0;
+        let cx = full.center().x.max(full.left() + 200.0 + nav_w / 2.0);
         let nav = egui::Rect::from_center_size(egui::pos2(cx, full.center().y), egui::vec2(nav_w, 32.0));
         ui.scope_builder(UiBuilder::new().max_rect(nav).layout(Layout::left_to_right(Align::Center)), |ui| self.nav_items(ui, false));
         let right = egui::Rect::from_min_max(egui::pos2(full.right() - 260.0, full.top()), full.max);

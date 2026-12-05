@@ -17,6 +17,7 @@ pub enum Tab {
     Hosts,
     Map,
     Traffic,
+    Responder,
     Events,
     About,
 }
@@ -55,6 +56,17 @@ pub struct App {
     pub map_selected: Option<String>,
     pub traffic_grouped: bool,
     pub traffic_filter: String,
+    // responder
+    pub resp_path: String,
+    pub resp_interface: String,
+    pub resp_analyze: bool,
+    pub resp_wpad: bool,
+    pub resp_fingerprint: bool,
+    pub resp_dhcp: bool,
+    pub resp_verbose: bool,
+    pub resp_confirm_active: bool,
+    pub resp_detect: Arc<Mutex<Option<Option<String>>>>,
+    pub resp_prefilled: bool,
     pub ev_sev: String,
     pub ev_src: String,
     pub ev_text: String,
@@ -116,6 +128,7 @@ impl App {
             "map" => Tab::Map,
             "bsi" => Tab::Map,
             "traffic" => Tab::Traffic,
+            "responder" => Tab::Responder,
             "events" => Tab::Events,
             "about" => Tab::About,
             _ => Tab::Scan,
@@ -153,6 +166,16 @@ impl App {
             map_selected: None,
             traffic_grouped: true,
             traffic_filter: String::new(),
+            resp_path: String::new(),
+            resp_interface: String::new(),
+            resp_analyze: true,
+            resp_wpad: false,
+            resp_fingerprint: false,
+            resp_dhcp: false,
+            resp_verbose: true,
+            resp_confirm_active: false,
+            resp_detect: Arc::new(Mutex::new(None)),
+            resp_prefilled: false,
             ev_sev: "all".into(),
             ev_src: "all".into(),
             ev_text: String::new(),
@@ -248,7 +271,7 @@ impl App {
             ui.add_space(2.0);
             ui.label(strong(APP_NAME, 22.0));
             ui.add_space(6.0);
-            ui.label(RichText::new(format!("{APP_SUBTITLE}  ·  v1.0 by IamPhasm")).size(13.0).color(MUTED()));
+            ui.label(RichText::new(format!("{APP_SUBTITLE}  ·  v{} by IamPhasm", env!("CARGO_PKG_VERSION"))).size(13.0).color(MUTED()));
         });
         ui.add_space(16.0);
         ui.horizontal(|ui| {
@@ -795,6 +818,7 @@ impl eframe::App for App {
                             (Tab::Hosts, _) => self.hosts_tab(ui),
                             (Tab::Map, _) => self.map_tab(ui),
                             (Tab::Traffic, _) => self.traffic_tab(ui),
+                            (Tab::Responder, _) => self.responder_tab(ui),
                             (Tab::Events, _) => self.events_tab(ui),
                             (Tab::About, _) => self.about_tab(ui),
                         }

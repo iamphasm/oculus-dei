@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! Oculus Dei - Network Assesment Tool (v1.0 by IamPhasm): local network inventory and vulnerability scanner (Nmap based).
+//! Oculus Dei - Network Assesment Tool: local network inventory and vulnerability scanner (Nmap based).
 
 mod blocklist;
 mod bsi;
@@ -13,6 +13,8 @@ mod scan;
 mod theme;
 mod traffic;
 mod ui;
+mod responder;
+mod ui_responder;
 mod ui_about;
 mod ui_scan;
 mod ui_settings;

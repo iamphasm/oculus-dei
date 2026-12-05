@@ -306,7 +306,7 @@ impl NvdPacer {
     }
 }
 
-/// Time one CVE may take in the lookup services (each CVE's thread is joined
+/// Time one CVE may take in the lookup services (each CVE's lookup thread is joined
 /// with a 12 s timeout). The NVD pacing wait added here doesn't count against it.
 pub const CVE_BUDGET: Duration = Duration::from_secs(12);
 

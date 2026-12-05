@@ -324,6 +324,9 @@ pub struct Settings {
     /// Look for a newer release when the program starts.
     #[serde(default = "yes")]
     pub auto_update_check: bool,
+    /// Path to the external Responder tool (Responder.exe or Responder.py).
+    #[serde(default)]
+    pub responder_path: String,
     #[serde(default = "three")]
     pub max_reports: usize,
     /// How the tool looks: Standard or Advanced (Settings > Design).
@@ -357,11 +360,23 @@ impl Default for Settings {
             prefer_nvd_with_key: true,
             nmap_path: String::new(),
             auto_update_check: true,
+            responder_path: String::new(),
             design: Design::Standard,
             dark: None,
             max_reports: 3,
         }
     }
+}
+
+/// One credential block captured by Responder (shown in the Responder screen; never stored to disk).
+#[derive(Clone, Debug, Default)]
+pub struct Capture {
+    pub time: String,
+    pub protocol: String,
+    pub hash_type: String,
+    pub client: String,
+    pub username: String,
+    pub hash: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

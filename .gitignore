@@ -4,3 +4,11 @@
 /github/
 setup-last.log
 .mirror-source
+
+# Craft Anything working files (never part of the repo)
+/app/
+agent-session.jsonl
+build-activity.log
+craft.json
+feed.json
+usage.json

@@ -3,6 +3,19 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.2] - 2026-12-06
+
+### Fixed
+- **Window was far too large on multi-monitor setups.** The 1.4.x launch logic sized the window from
+  the reported monitor size, which on a multi-monitor desktop (including WSLg/RDP sessions) is the
+  combined virtual screen (e.g. 4480×1600 for a 2560×1600 + 1920×1080 pair). 90% of that is wider
+  than either physical screen, so the window opened oversized and spilled across both monitors, and
+  the window manager's maximize button could not place it. Oculus Dei no longer computes its own
+  size: it now asks the window manager to **maximize on launch**, which fits the actual screen the
+  window opens on and works correctly across any resolution, HiDPI scaling or monitor layout. If a
+  window manager ignores the hint, the window falls back to a centred 1280×820 that fits a 1366×768
+  laptop. Screenshot captures keep their fixed size.
+
 ## [1.4.1] - 2026-12-06
 
 ### Fixed

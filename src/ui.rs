@@ -93,8 +93,6 @@ pub struct App {
     // housekeeping
     pub screenshot: Option<PathBuf>,
     pub frame: u64,
-    /// Whether the window has already been fitted to the screen resolution (done once, on launch).
-    pub sized: bool,
     pub shot_requested: bool,
     pub last_save: Instant,
     pub last_sched: Instant,
@@ -199,8 +197,6 @@ impl App {
             clear_events: false,
             sys_info: Arc::new(Mutex::new(None)),
             update,
-            // In screenshot mode keep the fixed fallback size so captures stay reproducible.
-            sized: screenshot.is_some(),
             screenshot,
             frame: 0,
             shot_requested: false,
@@ -774,7 +770,6 @@ fn option_box(ui: &mut egui::Ui, on: &mut bool, title: &str, sub: &str, link: Op
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame += 1;
-        self.fit_to_screen(ctx);
         self.scheduler_tick();
         if self.screenshot.is_none() && self.last_save.elapsed() > Duration::from_secs(2) {
             self.last_save = Instant::now();
@@ -868,39 +863,6 @@ impl eframe::App for App {
 }
 
 impl App {
-    /// On the first frame, size the window to the user's screen resolution and centre it, so the
-    /// app opens comfortably on small laptops and large displays alike. The monitor size is only
-    /// known once the window exists, so this runs from `update` rather than at window creation.
-    fn fit_to_screen(&mut self, ctx: &egui::Context) {
-        if self.sized {
-            return;
-        }
-        // Give the backend a few frames to report the monitor size; fall back to the default after.
-        let monitor = ctx.input(|i| i.viewport().monitor_size);
-        match monitor {
-            Some(m) if m.x > 1.0 && m.y > 1.0 => {
-                // Fill most of the screen, leaving room for the taskbar/menu bar, never below the
-                // usable minimum. There is no small upper cap, so high-resolution displays get a
-                // correspondingly large window instead of a small fixed one.
-                let w = (m.x * 0.90).min(m.x - 40.0).max(760.0);
-                let h = (m.y * 0.90).min(m.y - 80.0).max(560.0);
-                let size = egui::vec2(w, h);
-                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
-                let pos = egui::pos2(((m.x - w) / 2.0).max(0.0), ((m.y - h) / 2.0).max(0.0));
-                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-                self.sized = true;
-            }
-            // The monitor size can be unavailable for a while on some setups (notably Wayland, where
-            // the window has no current monitor until it is mapped). Rather than leave the window at
-            // the small fallback size, maximise it so it still fills the screen.
-            _ if self.frame > 20 => {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
-                self.sized = true;
-            }
-            _ => {}
-        }
-    }
-
     fn screenshot_step(&mut self, ctx: &egui::Context) {
         let Some(path) = self.screenshot.clone() else { return };
         if self.frame >= 120 && !self.shot_requested {

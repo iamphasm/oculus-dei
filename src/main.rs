@@ -38,9 +38,9 @@ fn main() -> eframe::Result<()> {
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(model::APP_TITLE)
-        // A sensible fallback size. The real size is chosen on the first frame from the monitor
-        // resolution (see App::fit_to_screen), so the window adapts to small laptops and large displays.
-        .with_inner_size([1320.0, 900.0])
+        // Restored (un-maximised) size, used if the window manager ignores the maximise hint below.
+        // Kept small enough to fit a 1366×768 laptop; eframe also clamps it to the monitor on launch.
+        .with_inner_size([1280.0, 820.0])
         // Low enough to fit a 1366×768 laptop with room for the taskbar.
         .with_min_inner_size([760.0, 560.0])
         .with_icon({
@@ -48,13 +48,19 @@ fn main() -> eframe::Result<()> {
             egui::IconData { rgba: px.to_vec(), width: w, height: h }
         });
     if screenshot.is_some() {
-        viewport = viewport.with_active(false);
+        // Screenshot mode keeps a fixed window size so captures stay reproducible.
+        viewport = viewport.with_inner_size([1320.0, 900.0]).with_active(false);
         #[cfg(windows)]
         {
             viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
         }
+    } else {
+        // Normal launch: let the window manager size the window to the screen it opens on. This
+        // adapts to any resolution (and multi-monitor / HiDPI setups) far more reliably than
+        // computing a size ourselves, and is never larger than the screen. If the window manager
+        // ignores the hint, the restored size above still fits, and `centered` places it sensibly.
+        viewport = viewport.with_maximized(true);
     }
-    // Centre the window on launch; the first frame refines the size to the screen resolution.
     let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
     eframe::run_native(
         model::APP_TITLE,

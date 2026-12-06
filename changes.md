@@ -3,6 +3,13 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.3] - 2026-12-06
+
+### Changed
+- **Release workflow actions updated to the Node 24 runtime** to clear GitHub's Node 20 deprecation
+  warnings during the Windows/Linux/macOS builds: `actions/checkout@v5`, `actions/upload-artifact@v7`
+  and `actions/download-artifact@v8`. CI only; the program itself is unchanged from 1.4.2.
+
 ## [1.4.2] - 2026-12-06
 
 ### Fixed

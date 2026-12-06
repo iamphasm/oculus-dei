@@ -1,6 +1,6 @@
 [package]
 name = "oculus-dei"
-version = "1.4.2"
+version = "1.4.3"
 edition = "2021"
 build = "build.rs"
 description = "Oculus Dei - Network Assesment Tool"

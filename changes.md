@@ -3,6 +3,24 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.1] - 2026-12-06
+
+### Fixed
+- **Window now fills high-resolution screens.** The launch size no longer caps at 1600×1050: it
+  takes ~90% of the monitor in each direction (centred, down to the 760×560 minimum), so the window
+  opens large on big/high-DPI displays instead of staying small. If the monitor size can't be read
+  (seen on some Wayland setups), the window now maximises instead of staying at the fallback size,
+  and the content column widens so a large window isn't mostly empty margin.
+- **Linux self-update no longer produces an unusable binary.** The released Linux build is now
+  compiled on Ubuntu 22.04 (glibc 2.35) instead of the latest runner (glibc 2.39), whose binary
+  failed to start on older distros after the updater installed and restarted it
+  (`GLIBC_2.3x not found`). The download now runs on substantially more Linux systems.
+
+### Added
+- **Linux desktop shortcut.** `start_linux.sh` now adds an "Oculus Dei" launcher to the application
+  menu and the desktop when run in a graphical (X11 / Wayland) session. It is created once, skips
+  headless/server runs, and marks the desktop launcher trusted on GNOME.
+
 ## [1.4.0] - 2026-12-06
 
 ### Added

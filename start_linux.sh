@@ -19,6 +19,51 @@ ask() {
 }
 pause() { read -r -p "  Press Enter to close..." _; }
 
+# Add an "Oculus Dei" launcher to the application menu and the desktop, but only in a graphical
+# (X11 / Wayland) session and only once - so a headless/server run never creates desktop files and
+# later starts don't nag. $EXE must already point at the built program.
+create_shortcut() {
+    { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } || return 0
+    [ -x "$EXE" ] || return 0
+    local apps="$HOME/.local/share/applications"
+    local entry="$apps/oculus-dei.desktop"
+    [ -f "$entry" ] && return 0
+
+    local icon="$EXE"
+    if [ -f "$PWD/assets/icon.png" ]; then
+        mkdir -p "$HOME/.local/share/icons" 2>/dev/null
+        cp -f "$PWD/assets/icon.png" "$HOME/.local/share/icons/oculus-dei.png" 2>/dev/null \
+            && icon="$HOME/.local/share/icons/oculus-dei.png"
+    fi
+
+    mkdir -p "$apps" 2>/dev/null || return 0
+    cat > "$entry" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Oculus Dei
+Comment=Network Assessment Tool
+Exec="$EXE"
+Icon=$icon
+Terminal=false
+Categories=Network;Security;System;
+StartupNotify=true
+EOF
+    chmod +x "$entry" 2>/dev/null
+
+    local desk=""
+    command -v xdg-user-dir >/dev/null 2>&1 && desk="$(xdg-user-dir DESKTOP 2>/dev/null)"
+    [ -z "$desk" ] && desk="$HOME/Desktop"
+    if [ -d "$desk" ]; then
+        cp -f "$entry" "$desk/oculus-dei.desktop" 2>/dev/null
+        chmod +x "$desk/oculus-dei.desktop" 2>/dev/null
+        # GNOME marks launchers "untrusted" until this metadata is set.
+        command -v gio >/dev/null 2>&1 && gio set "$desk/oculus-dei.desktop" metadata::trusted true 2>/dev/null
+        echo "  Added an Oculus Dei shortcut to your desktop and app menu."
+    else
+        echo "  Added an Oculus Dei shortcut to your app menu."
+    fi
+}
+
 echo
 if [ -f ascii.txt ]; then
     tr -d '\r' < ascii.txt
@@ -94,6 +139,9 @@ if [ ! -x "$EXE" ]; then
         fi
     fi
 fi
+
+# A graphical session: give the user a desktop / app-menu shortcut (once).
+create_shortcut
 
 if [ -n "$NO_RUN" ]; then
     echo "  Ready: $EXE"

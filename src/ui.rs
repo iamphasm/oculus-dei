@@ -811,7 +811,9 @@ impl eframe::App for App {
         egui::CentralPanel::default().frame(egui::Frame::new().fill(BG()).inner_margin(Margin::same(0))).show(ctx, |ui| {
             egui::ScrollArea::vertical().id_salt("main").auto_shrink([false, false]).show(ui, |ui| {
                 let avail = ui.available_width();
-                let content = (avail - 40.0).min(1600.0);
+                // Cap the reading width so lines don't get unwieldy, but high enough that a large
+                // high-resolution window is filled with content rather than wide empty margins.
+                let content = (avail - 40.0).min(1900.0);
                 let pad = ((avail - content) / 2.0).max(20.0);
                 ui.horizontal_top(|ui| {
                     ui.add_space(pad);
@@ -877,17 +879,24 @@ impl App {
         let monitor = ctx.input(|i| i.viewport().monitor_size);
         match monitor {
             Some(m) if m.x > 1.0 && m.y > 1.0 => {
-                // Use most of the screen, clamped so the window is neither cramped nor huge, and
-                // never larger than the monitor minus room for the taskbar/menu bar.
-                let w = (m.x * 0.85).clamp(760.0, 1600.0).min(m.x - 40.0);
-                let h = (m.y * 0.88).clamp(560.0, 1050.0).min(m.y - 60.0);
-                let size = egui::vec2(w.max(600.0), h.max(480.0));
+                // Fill most of the screen, leaving room for the taskbar/menu bar, never below the
+                // usable minimum. There is no small upper cap, so high-resolution displays get a
+                // correspondingly large window instead of a small fixed one.
+                let w = (m.x * 0.90).min(m.x - 40.0).max(760.0);
+                let h = (m.y * 0.90).min(m.y - 80.0).max(560.0);
+                let size = egui::vec2(w, h);
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
-                let pos = egui::pos2(((m.x - size.x) / 2.0).max(0.0), ((m.y - size.y) / 2.0).max(0.0));
+                let pos = egui::pos2(((m.x - w) / 2.0).max(0.0), ((m.y - h) / 2.0).max(0.0));
                 ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 self.sized = true;
             }
-            _ if self.frame > 60 => self.sized = true, // Monitor size never arrived; keep the default.
+            // The monitor size can be unavailable for a while on some setups (notably Wayland, where
+            // the window has no current monitor until it is mapped). Rather than leave the window at
+            // the small fallback size, maximise it so it still fills the screen.
+            _ if self.frame > 20 => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(true));
+                self.sized = true;
+            }
             _ => {}
         }
     }

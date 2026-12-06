@@ -3,6 +3,16 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.5] - 2026-12-07
+
+### Fixed
+- **Expanded host details no longer run off the right edge.** When a host was expanded, the NVD CVE
+  column could spill past the window and get clipped — its scores, EPSS/KEV badges and descriptions
+  were unreachable with no way to scroll to them. A long row of CVE badges was stretching each card
+  wider than its column, which stopped the description from wrapping. CVE cards now keep to their
+  column width and wrap their badges and text, and the ports/CVE panels stack into a single column
+  on a narrow window instead of being squeezed side by side.
+
 ## [1.4.4] - 2026-12-06
 
 ### Fixed

@@ -840,10 +840,18 @@ impl App {
                 if open && !advanced {
                     egui::Frame::new().fill(CARD()).inner_margin(Margin::symmetric(16, 12)).show(ui, |ui| {
                         ui.set_width(inner_w);
-                        ui.columns(2, |c| {
-                            services_list(&mut c[0], d);
-                            cve_list(&mut c[1], d);
-                        });
+                        // Side-by-side only when there is room; stack on a narrow window so neither
+                        // the ports nor the CVE column is squeezed to the point of clipping.
+                        if inner_w > 720.0 {
+                            ui.columns(2, |c| {
+                                services_list(&mut c[0], d);
+                                cve_list(&mut c[1], d);
+                            });
+                        } else {
+                            services_list(ui, d);
+                            ui.add_space(12.0);
+                            cve_list(ui, d);
+                        }
                         self.label_row(ui, d);
                     });
                 }
@@ -1256,21 +1264,23 @@ fn cve_list(ui: &mut egui::Ui, d: &Device) {
     for c in &details {
         let col = sev_color(&c.severity);
         egui::Frame::new().fill(SURFACE()).stroke(Stroke::new(1.0, BORDER())).corner_radius(6).inner_margin(Margin::symmetric(10, 6)).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
+            let w = ui.available_width();
+            ui.set_width(w);
+            // Cap the width so a long run of badges can't stretch the card past its column and stop
+            // the description from wrapping (which clipped it off the right edge on narrow windows).
+            ui.set_max_width(w);
+            ui.horizontal_wrapped(|ui| {
                 let sc = c.score.map(|s| format!(" · {s:.1}")).unwrap_or_default();
                 if tag(ui, &format!("{}{sc}", c.id), col).interact(Sense::click()).on_hover_text("Open in NVD").clicked() {
                     open_external(&format!("https://nvd.nist.gov/vuln/detail/{}", c.id));
                 }
+                tag(ui, &c.severity, col);
                 if c.kev {
                     tag(ui, "KEV", DANGER()).on_hover_text(format!("CISA known exploited · added {} · {}", c.kev_date_added, c.kev_action));
                 }
                 if let Some(e) = c.epss_score {
                     tag(ui, &format!("EPSS {:.1}%", e * 100.0), MUTED());
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(mono(&c.severity, 10.5).color(col));
-                });
             });
             if !c.description.is_empty() {
                 ui.label(RichText::new(&c.description).size(12.5).color(TEXT()));

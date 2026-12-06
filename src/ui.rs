@@ -677,8 +677,10 @@ impl App {
             for c in &details {
                 let col = sev_color(&c.severity);
                 egui::Frame::new().fill(SURFACE()).stroke(Stroke::new(1.0, BORDER())).corner_radius(3).inner_margin(Margin::same(12)).show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
+                    let w = ui.available_width();
+                    ui.set_width(w);
+                    ui.set_max_width(w);
+                    ui.horizontal_wrapped(|ui| {
                         badge(ui, &spaced(&c.severity), col);
                         if let Some(s) = c.score {
                             ui.label(RichText::new(format!("{s:.1}")).font(semibold(15.0)).color(TEXT()));

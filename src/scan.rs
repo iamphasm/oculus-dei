@@ -959,7 +959,8 @@ mod tests {
         let mut pacer = crate::cve::NvdPacer::new();
         let nvd = crate::cve::fetch_nvd("CVE-2021-41773", None);
         println!("NVD: {:?}", nvd);
-        let c = crate::cve::fetch_cve("CVE-2021-41773", None, true, &mut pacer, &cancel);
+        let mut nvd_err = None;
+        let c = crate::cve::fetch_cve("CVE-2021-41773", None, true, &mut pacer, &cancel, &mut nvd_err);
         println!("chain: {:?}", c);
         assert!(c.score.is_some());
         let e = crate::cve::epss_batch(&["CVE-2021-41773".to_string()]);

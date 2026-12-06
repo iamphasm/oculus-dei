@@ -3,6 +3,32 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.4] - 2026-12-06
+
+### Fixed
+- **The UI now fits high-DPI and scaled displays (notably on Linux).** On a display with a scale
+  factor above 1 — common on Linux desktops — the window filled the screen but the fixed-width
+  layout was handed too few logical points, so the tabs, status pill, KPI cards and side panels
+  overflowed and overlapped. Oculus Dei now fits its zoom to the display: it presents the layout at
+  a consistent logical width, zooming out on dense/scaled screens so everything stays on screen and
+  scaling the whole UI up on large low-DPI screens so it isn't tiny. This replaces the earlier
+  window-sizing attempts, which couldn't help because the overflow was a UI-scale problem, not a
+  window-size one.
+- **The NVD API key now reports when it isn't working.** A rejected or mistyped key used to fail
+  silently — the scan quietly fell back to CIRCL and the key appeared to "do nothing". CVE
+  enrichment now checks the key once at the start of each scan and writes the result to the
+  **Events** tab: a confirmation when the key is accepted (noting whether it came from Settings or
+  the `NVD_API_KEY` environment variable), or a warning naming the reason (e.g. HTTP 403) when NVD
+  refuses it. NVD request errors during the scan are logged once each, and a warning summarises how
+  many CVEs could not be scored (too new/reserved, rate limit or timeout), suggesting a key when
+  none is set.
+
+### Changed
+- **Scan results are now ordered by risk.** In the device inventory, hosts with CVEs sort to the
+  top — highest CVSS first (critical/high red, then medium) — with clean hosts underneath, instead
+  of plain address order. On a host, its CVEs list highest-risk first (CISA KEV, then CVSS and EPSS),
+  so the most urgent finding is always at the top.
+
 ## [1.4.3] - 2026-12-06
 
 ### Changed

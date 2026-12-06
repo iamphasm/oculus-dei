@@ -79,6 +79,28 @@ pub fn max_cvss(d: &Device) -> Option<f32> {
     d.cve_details.iter().filter_map(|c| c.score).fold(None, |a: Option<f32>, s| Some(a.map_or(s, |m| m.max(s))))
 }
 
+/// Sort key for the inventory list (compared descending): scored-vulnerable hosts first by
+/// highest CVSS, then vulnerable hosts not yet scored, then clean hosts; CVE count breaks ties.
+fn device_risk_key(d: &Device) -> (u8, f32, usize) {
+    if d.cves.is_empty() {
+        (0, 0.0, 0)
+    } else {
+        match max_cvss(d) {
+            Some(m) => (2, m, d.cves.len()),
+            None => (1, 0.0, d.cves.len()),
+        }
+    }
+}
+
+/// IPv4 address as a sortable integer, so equal-risk hosts list in numeric address order.
+fn ip_sort_key(ip: &str) -> u32 {
+    let mut n = 0u32;
+    for (i, part) in ip.split('.').take(4).enumerate() {
+        n |= part.parse::<u32>().unwrap_or(0) << (24 - i as u32 * 8);
+    }
+    n
+}
+
 fn kpi(devices: &[Device]) -> Kpi {
     Kpi {
         devices: devices.len(),
@@ -693,7 +715,7 @@ impl App {
                 });
             });
             let f = self.device_filter.to_lowercase();
-            let shown: Vec<&Device> = devices
+            let mut shown: Vec<&Device> = devices
                 .iter()
                 .filter(|d| match self.table_filter {
                     1 => !d.cves.is_empty(),
@@ -706,6 +728,9 @@ impl App {
                     f.is_empty() || format!("{} {} {} {} {} {} {} {}", d.ip, d.hostname, d.vendor, d.os, d.device_label, d.label, d.cves.join(" "), ports).to_lowercase().contains(&f)
                 })
                 .collect();
+            // Order: hosts with CVEs first, by highest CVSS (red → yellow), then hosts with CVEs
+            // but no score yet, then clean hosts; ties broken by CVE count then IP.
+            shown.sort_by(|a, b| device_risk_key(b).partial_cmp(&device_risk_key(a)).unwrap_or(std::cmp::Ordering::Equal).then_with(|| ip_sort_key(&a.ip).cmp(&ip_sort_key(&b.ip))));
             let inner_w = w - 32.0;
             let cols: [f32; 5] = [0.24, 0.22, 0.24, 0.17, 0.13];
             let cw = |i: usize| inner_w * cols[i] - 8.0;
@@ -1222,6 +1247,8 @@ fn cve_list(ui: &mut egui::Ui, d: &Device) {
             details.push(CveInfo { id: id.clone(), severity: "UNKNOWN".into(), description: "NVD data unavailable (enrichment off, rate limit or timeout)".into(), ..Default::default() });
         }
     }
+    // Highest-risk CVE first (KEV + CVSS + EPSS); unscored entries fall to the bottom.
+    details.sort_by(|a, b| b.priority().partial_cmp(&a.priority()).unwrap_or(std::cmp::Ordering::Equal));
     ui.label(RichText::new(format!("NVD CVE ENRICHMENT ({})", details.len())).font(semibold(11.5)).color(BODY()));
     if details.is_empty() {
         ui.label(RichText::new("No known CVEs for this host.").size(12.5).color(MUTED()));
@@ -1360,4 +1387,44 @@ fn chevron(ui: &mut egui::Ui, open: bool) {
         vec![c + egui::vec2(-2.0, -4.0), c + egui::vec2(3.0, 0.0), c + egui::vec2(-2.0, 4.0)]
     };
     ui.painter().add(egui::Shape::convex_polygon(pts, MUTED(), Stroke::NONE));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{CveInfo, Device};
+
+    fn dev(ip: &str, cves: &[(f32, bool)]) -> Device {
+        let mut d = Device::new_bare(ip);
+        for (i, (score, _)) in cves.iter().enumerate() {
+            let id = format!("CVE-2024-{:04}", i);
+            d.cves.push(id.clone());
+            d.cve_details.push(CveInfo { id, score: Some(*score), ..Default::default() });
+        }
+        d
+    }
+
+    #[test]
+    fn inventory_sorts_risky_hosts_first_then_clean() {
+        let clean = dev("192.168.1.5", &[]);
+        let medium = dev("192.168.1.20", &[(5.5, false)]);
+        let critical = dev("192.168.1.10", &[(9.8, false), (4.0, false)]);
+        let mut list: Vec<&Device> = vec![&clean, &medium, &critical];
+        list.sort_by(|a, b| device_risk_key(b).partial_cmp(&device_risk_key(a)).unwrap().then_with(|| ip_sort_key(&a.ip).cmp(&ip_sort_key(&b.ip))));
+        let order: Vec<&str> = list.iter().map(|d| d.ip.as_str()).collect();
+        assert_eq!(order, vec!["192.168.1.10", "192.168.1.20", "192.168.1.5"]);
+    }
+
+    #[test]
+    fn vulnerable_host_without_score_ranks_above_clean() {
+        let mut unscored = Device::new_bare("10.0.0.2");
+        unscored.cves.push("CVE-2024-9999".into()); // no cve_details -> no score yet
+        let clean = Device::new_bare("10.0.0.1");
+        assert!(device_risk_key(&unscored) > device_risk_key(&clean));
+    }
+
+    #[test]
+    fn ip_key_orders_numerically() {
+        assert!(ip_sort_key("192.168.1.2") < ip_sort_key("192.168.1.10"));
+    }
 }

@@ -673,6 +673,7 @@ impl App {
                     details.push(CveInfo { id: id.clone(), severity: "UNKNOWN".into(), description: "NVD data unavailable (enrichment off, rate limit or timeout)".into(), ..Default::default() });
                 }
             }
+            details.sort_by(|a, b| b.priority().partial_cmp(&a.priority()).unwrap_or(std::cmp::Ordering::Equal));
             for c in &details {
                 let col = sev_color(&c.severity);
                 egui::Frame::new().fill(SURFACE()).stroke(Stroke::new(1.0, BORDER())).corner_radius(3).inner_margin(Margin::same(12)).show(ui, |ui| {
@@ -770,6 +771,26 @@ fn option_box(ui: &mut egui::Ui, on: &mut bool, title: &str, sub: &str, link: Op
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame += 1;
+        // Fit the UI scale to the display. The layout is fixed-width and designed for about
+        // TARGET_W logical points; a high-DPI / fractionally-scaled display (common on Linux)
+        // hands egui far fewer points than the window's pixel width, so the panels, tabs and KPI
+        // cards overflow and overlap. We pick a zoom factor that always presents the layout with
+        // ~TARGET_W logical points: it zooms out on dense/scaled screens so everything fits, and
+        // scales the whole UI up on large low-DPI screens so it isn't tiny. Screenshot mode keeps
+        // the native scale so captures stay reproducible.
+        if self.screenshot.is_none() {
+            const TARGET_W: f32 = 1400.0;
+            // screen_rect width is in logical points; × the current zoom gives the width at zoom 1,
+            // which is invariant to our own adjustment, so this converges in a single frame.
+            let logical_at_1x = ctx.screen_rect().width() * ctx.zoom_factor();
+            if logical_at_1x > 1.0 {
+                let desired = (logical_at_1x / TARGET_W).clamp(0.5, 2.0);
+                if (desired - ctx.zoom_factor()).abs() > 0.02 {
+                    ctx.set_zoom_factor(desired);
+                    ctx.request_repaint();
+                }
+            }
+        }
         self.scheduler_tick();
         if self.screenshot.is_none() && self.last_save.elapsed() > Duration::from_secs(2) {
             self.last_save = Instant::now();

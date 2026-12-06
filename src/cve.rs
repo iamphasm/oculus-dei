@@ -312,7 +312,9 @@ pub const CVE_BUDGET: Duration = Duration::from_secs(12);
 
 /// Source chain for one CVE: CIRCL-VL, CIRCL, then NVD.
 /// With a key and "prefer NVD", NVD is asked first. Sources stop once 12 s are spent.
-pub fn fetch_cve(id: &str, key: Option<&str>, prefer_nvd: bool, pacer: &mut NvdPacer, cancel: &AtomicBool) -> CveInfo {
+/// Any NVD error (bad key, rate limit, unreachable) is written to `nvd_err` so the
+/// caller can surface it in the events log instead of failing over to CIRCL silently.
+pub fn fetch_cve(id: &str, key: Option<&str>, prefer_nvd: bool, pacer: &mut NvdPacer, cancel: &AtomicBool, nvd_err: &mut Option<String>) -> CveInfo {
     let mut spent = Duration::ZERO;
     let mut timed = |f: &mut dyn FnMut() -> Option<CveInfo>, spent: &mut Duration| -> Option<CveInfo> {
         if *spent >= CVE_BUDGET || cancel.load(Ordering::Relaxed) {
@@ -326,7 +328,13 @@ pub fn fetch_cve(id: &str, key: Option<&str>, prefer_nvd: bool, pacer: &mut NvdP
     let nvd_first = key.is_some() && prefer_nvd;
     let mut nvd = |pacer: &mut NvdPacer| -> Option<CveInfo> {
         pacer.wait(key.is_some(), cancel);
-        fetch_nvd(id, key).ok().flatten()
+        match fetch_nvd(id, key) {
+            Ok(v) => v,
+            Err(e) => {
+                *nvd_err = Some(e);
+                None
+            }
+        }
     };
     if nvd_first {
         if let Some(d) = timed(&mut || nvd(pacer), &mut spent) {
@@ -426,19 +434,39 @@ pub fn enrich(shared: &Shared, devices: &mut [Device], cancel: Arc<AtomicBool>) 
     if all.is_empty() {
         return;
     }
-    let (key, prefer) = {
+    let (key, prefer, from_env) = {
         let mut c = shared.lock().unwrap();
         c.scan.status = format!("CVE enrichment: {} CVE(s)...", all.len());
         c.scan.progress = 85;
         let key = c.nvd_key();
+        let from_env = c.nvd_key_from_env();
         let msg = format!(
             "─── CVE ENRICHMENT: {} CVEs (CIRCL + NVD + KEV + EPSS) · NVD key: {} ───",
             all.len(),
             if key.is_some() { "set" } else { "not set (slow NVD rate limit)" }
         );
         c.log(msg, LogCls::Batch);
-        (key, c.settings.prefer_nvd_with_key)
+        (key, c.settings.prefer_nvd_with_key, from_env)
     };
+    // Preflight the NVD key once so a bad/rejected key is visible in the Events tab instead of
+    // silently falling back to CIRCL for the whole scan.
+    if let Some(k) = key.as_deref() {
+        let src = if from_env { "NVD_API_KEY env" } else { "settings" };
+        match test_nvd_key(k) {
+            Ok(m) => {
+                shared.lock().unwrap().log(format!("  NVD key check ({src}): {m}"), LogCls::Info);
+            }
+            Err(e) => {
+                shared.lock().unwrap().event(
+                    "warn",
+                    "scan",
+                    "nvd",
+                    "",
+                    &format!("NVD key check failed ({src}): {e} NVD results will be skipped; falling back to CIRCL."),
+                );
+            }
+        }
+    }
     if let Some(n) = kev_refresh(shared, false) {
         shared.lock().unwrap().log(format!("  KEV catalog updated: {n} actively exploited CVEs"), LogCls::Info);
     }
@@ -455,6 +483,8 @@ pub fn enrich(shared: &Shared, devices: &mut [Device], cancel: Arc<AtomicBool>) 
     let mut pacer = NvdPacer::new();
     let mut results: HashMap<String, CveInfo> = HashMap::new();
     let mut sources: std::collections::BTreeMap<String, usize> = Default::default();
+    // Distinct NVD errors seen during the run, each logged to Events once.
+    let mut nvd_errors: std::collections::BTreeSet<String> = Default::default();
     let (mut kev_hits, mut exploit_hits) = (0, 0);
     let total = all.len();
     for (i, id) in all.iter().enumerate() {
@@ -467,7 +497,16 @@ pub fn enrich(shared: &Shared, devices: &mut [Device], cancel: Arc<AtomicBool>) 
                 c.source = "cache".into();
                 c
             }
-            None => fetch_cve(id, key.as_deref(), prefer, &mut pacer, &cancel),
+            None => {
+                let mut nvd_err = None;
+                let d = fetch_cve(id, key.as_deref(), prefer, &mut pacer, &cancel, &mut nvd_err);
+                if let Some(e) = nvd_err {
+                    if nvd_errors.insert(e.clone()) {
+                        shared.lock().unwrap().event("warn", "scan", "nvd", "", &format!("NVD request failed: {e} (first seen at {id})"));
+                    }
+                }
+                d
+            }
         };
         {
             let c = shared.lock().unwrap();
@@ -520,6 +559,22 @@ pub fn enrich(shared: &Shared, devices: &mut [Device], cancel: Arc<AtomicBool>) 
         ),
         LogCls::Batch,
     );
+    // Surface unresolved CVEs (rate limit / timeout / no public data) as a warning event.
+    let unresolved = sources.get("timeout").copied().unwrap_or(0) + sources.get("none").copied().unwrap_or(0);
+    if unresolved > 0 {
+        let hint = if key.is_none() {
+            " Add an NVD API key in Settings to raise the rate limit."
+        } else {
+            ""
+        };
+        shared.lock().unwrap().event(
+            "warn",
+            "scan",
+            "cve",
+            "",
+            &format!("{unresolved} of {total} CVE(s) could not be scored (too new/reserved, rate limit or timeout).{hint}"),
+        );
+    }
     for d in devices.iter_mut() {
         d.cve_details = d.cves.iter().filter_map(|c| results.get(c).cloned()).collect();
         d.cve_details.sort_by(|a, b| b.priority().partial_cmp(&a.priority()).unwrap_or(std::cmp::Ordering::Equal));

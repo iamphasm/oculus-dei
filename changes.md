@@ -3,6 +3,22 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.0] - 2026-12-06
+
+### Added
+- **Responsive window sizing.** The window now opens sized to the screen resolution instead of a
+  fixed 1320×900: on launch it fits itself to about 85% of the monitor width and 88% of its height
+  (clamped to a sane range) and centres itself, so it opens comfortably on small laptops and large
+  displays alike. The minimum window size is lowered to 760×560 so it fits a 1366×768 screen, and
+  the Settings panel width now scales with the window rather than being a fixed 480 px.
+- **Platform-specific Responder screen.** The Responder tab now matches the build it was compiled
+  for. A **Windows build** shows a `WINDOWS BUILD` marker, the Responder-Windows download link, an
+  "Interface IP address" field, a `Responder.exe` path hint, and hides the DHCP option (that build's
+  `-d` is not DHCP). A **Linux/macOS build** shows a `LINUX / MACOS BUILD` marker, the cross-platform
+  Responder download link, a "Network interface" (name, e.g. `eth0`) field, a `Responder.py` path
+  hint, and keeps the `Answer DHCP (-d)` option. This makes the screen visibly match what each build
+  actually drives, matching the v1.3.1 `-i`/`-I` and `-d` command differences.
+
 ## [1.3.1] - 2026-12-06
 
 ### Fixed

@@ -67,25 +67,50 @@ impl App {
         });
         ui.add_space(14.0);
 
-        // Configuration
+        // Configuration. The screen is tailored to the platform this build was compiled for:
+        // a Windows build drives the compiled Responder.exe (binds by interface IP, no DHCP option),
+        // while a Linux/macOS build drives the cross-platform Responder.py (binds by interface name).
+        let win = cfg!(windows);
         card_frame().show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(strong("Responder", 16.0));
+                ui.add_space(8.0);
+                // Platform marker so the two compilations visibly read as different builds.
+                if win {
+                    badge(ui, "WINDOWS BUILD", ACCENT());
+                } else {
+                    badge(ui, "LINUX / MACOS BUILD", ACCENT2());
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.link(RichText::new("Get Responder for Windows").size(12.5)).clicked() {
-                        open_external("https://github.com/lgandx/Responder-Windows");
+                    let (label, url) = if win {
+                        ("Get Responder for Windows", "https://github.com/lgandx/Responder-Windows")
+                    } else {
+                        ("Get Responder (cross-platform)", "https://github.com/lgandx/Responder")
+                    };
+                    if ui.link(RichText::new(label).size(12.5)).clicked() {
+                        open_external(url);
                     }
                 });
             });
             ui.label(RichText::new("See which hosts could have credentials captured on this network.").size(12.5).color(MUTED()));
+            ui.label(
+                RichText::new(if win {
+                    "This build drives the compiled Responder.exe (binds by interface IP address)."
+                } else {
+                    "This build drives the cross-platform Responder.py (binds by interface name)."
+                })
+                .size(11.5)
+                .color(FAINT()),
+            );
             ui.add_space(10.0);
 
             caption(ui, "Responder program");
             ui.horizontal(|ui| {
                 let found = !self.resp_path.trim().is_empty() && std::path::Path::new(self.resp_path.trim()).exists();
                 let w = ui.available_width() - 180.0;
-                let changed = ui.add(egui::TextEdit::singleline(&mut self.resp_path).hint_text("C:\\Tools\\Responder\\Responder.exe  or  Responder.py").desired_width(w.max(220.0)).font(egui::TextStyle::Monospace)).changed();
+                let path_hint = if win { "C:\\Tools\\Responder\\Responder.exe" } else { "/usr/share/responder/Responder.py" };
+                let changed = ui.add(egui::TextEdit::singleline(&mut self.resp_path).hint_text(path_hint).desired_width(w.max(220.0)).font(egui::TextStyle::Monospace)).changed();
                 if changed {
                     let mut c = self.shared.lock().unwrap();
                     c.settings.responder_path = self.resp_path.clone();
@@ -105,10 +130,15 @@ impl App {
             });
 
             ui.add_space(8.0);
-            caption(ui, "Network interface");
+            caption(ui, if win { "Interface IP address" } else { "Network interface" });
             ui.horizontal(|ui| {
-                ui.add(egui::TextEdit::singleline(&mut self.resp_interface).desired_width(220.0).font(egui::TextStyle::Monospace));
-                ui.label(RichText::new("On Windows: the interface's IP address. On Linux/macOS: its name (e.g. eth0).").size(12.0).color(MUTED()));
+                let iface_hint = if win { "192.168.1.50" } else { "eth0" };
+                ui.add(egui::TextEdit::singleline(&mut self.resp_interface).hint_text(iface_hint).desired_width(220.0).font(egui::TextStyle::Monospace));
+                ui.label(RichText::new(if win {
+                    "The local IP address of the adapter Responder should bind to."
+                } else {
+                    "The name of the interface Responder should bind to (e.g. eth0)."
+                }).size(12.0).color(MUTED()));
             });
 
             ui.add_space(10.0);
@@ -131,7 +161,11 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 ui.checkbox(&mut self.resp_wpad, "Rogue WPAD proxy (-w)");
                 ui.checkbox(&mut self.resp_fingerprint, "Fingerprint hosts (-f)");
-                ui.checkbox(&mut self.resp_dhcp, "Answer DHCP (-d)");
+                // The compiled Responder.exe has no DHCP option (its -d answers NBT-NS domain
+                // suffixes, not DHCP), so this is offered only on the Linux/macOS build.
+                if !win {
+                    ui.checkbox(&mut self.resp_dhcp, "Answer DHCP (-d)");
+                }
                 ui.checkbox(&mut self.resp_verbose, "Verbose (-v)");
             });
 

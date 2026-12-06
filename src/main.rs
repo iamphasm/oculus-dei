@@ -38,8 +38,11 @@ fn main() -> eframe::Result<()> {
 
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(model::APP_TITLE)
+        // A sensible fallback size. The real size is chosen on the first frame from the monitor
+        // resolution (see App::fit_to_screen), so the window adapts to small laptops and large displays.
         .with_inner_size([1320.0, 900.0])
-        .with_min_inner_size([900.0, 600.0])
+        // Low enough to fit a 1366×768 laptop with room for the taskbar.
+        .with_min_inner_size([760.0, 560.0])
         .with_icon({
             let (w, h, px) = theme::icon_rgba();
             egui::IconData { rgba: px.to_vec(), width: w, height: h }
@@ -51,7 +54,8 @@ fn main() -> eframe::Result<()> {
             viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
         }
     }
-    let options = eframe::NativeOptions { viewport, ..Default::default() };
+    // Centre the window on launch; the first frame refines the size to the screen resolution.
+    let options = eframe::NativeOptions { viewport, centered: true, ..Default::default() };
     eframe::run_native(
         model::APP_TITLE,
         options,

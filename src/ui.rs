@@ -93,6 +93,8 @@ pub struct App {
     // housekeeping
     pub screenshot: Option<PathBuf>,
     pub frame: u64,
+    /// Whether the window has already been fitted to the screen resolution (done once, on launch).
+    pub sized: bool,
     pub shot_requested: bool,
     pub last_save: Instant,
     pub last_sched: Instant,
@@ -197,6 +199,8 @@ impl App {
             clear_events: false,
             sys_info: Arc::new(Mutex::new(None)),
             update,
+            // In screenshot mode keep the fixed fallback size so captures stay reproducible.
+            sized: screenshot.is_some(),
             screenshot,
             frame: 0,
             shot_requested: false,
@@ -770,6 +774,7 @@ fn option_box(ui: &mut egui::Ui, on: &mut bool, title: &str, sub: &str, link: Op
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.frame += 1;
+        self.fit_to_screen(ctx);
         self.scheduler_tick();
         if self.screenshot.is_none() && self.last_save.elapsed() > Duration::from_secs(2) {
             self.last_save = Instant::now();
@@ -793,8 +798,11 @@ impl eframe::App for App {
             self.standard_sidebar(ctx);
         }
         if self.settings_open {
+            // Responsive: a share of the window width, so the panel never crowds out the content
+            // on a small screen yet stays readable on a large one.
+            let panel_w = (ctx.screen_rect().width() * 0.42).clamp(360.0, 480.0);
             egui::SidePanel::right("settings")
-                .exact_width(480.0)
+                .exact_width(panel_w)
                 .resizable(false)
                 .frame(egui::Frame::new().fill(SURFACE()).stroke(Stroke::new(1.0, BORDER())).inner_margin(Margin::same(18)))
                 .show(ctx, |ui| self.settings_panel(ui));
@@ -858,6 +866,32 @@ impl eframe::App for App {
 }
 
 impl App {
+    /// On the first frame, size the window to the user's screen resolution and centre it, so the
+    /// app opens comfortably on small laptops and large displays alike. The monitor size is only
+    /// known once the window exists, so this runs from `update` rather than at window creation.
+    fn fit_to_screen(&mut self, ctx: &egui::Context) {
+        if self.sized {
+            return;
+        }
+        // Give the backend a few frames to report the monitor size; fall back to the default after.
+        let monitor = ctx.input(|i| i.viewport().monitor_size);
+        match monitor {
+            Some(m) if m.x > 1.0 && m.y > 1.0 => {
+                // Use most of the screen, clamped so the window is neither cramped nor huge, and
+                // never larger than the monitor minus room for the taskbar/menu bar.
+                let w = (m.x * 0.85).clamp(760.0, 1600.0).min(m.x - 40.0);
+                let h = (m.y * 0.88).clamp(560.0, 1050.0).min(m.y - 60.0);
+                let size = egui::vec2(w.max(600.0), h.max(480.0));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+                let pos = egui::pos2(((m.x - size.x) / 2.0).max(0.0), ((m.y - size.y) / 2.0).max(0.0));
+                ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                self.sized = true;
+            }
+            _ if self.frame > 60 => self.sized = true, // Monitor size never arrived; keep the default.
+            _ => {}
+        }
+    }
+
     fn screenshot_step(&mut self, ctx: &egui::Context) {
         let Some(path) = self.screenshot.clone() else { return };
         if self.frame >= 120 && !self.shot_requested {

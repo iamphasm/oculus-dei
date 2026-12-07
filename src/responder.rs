@@ -20,7 +20,6 @@ pub struct ResponderOpts {
     pub analyze: bool,
     pub wpad: bool,
     pub force_wpad_auth: bool,
-    pub fingerprint: bool,
     pub dhcp: bool,
     pub verbose: bool,
 }
@@ -162,9 +161,6 @@ fn command_for(opts: &ResponderOpts, windows_target: bool) -> (String, Vec<Strin
     }
     if opts.force_wpad_auth {
         args.push("-F".into());
-    }
-    if opts.fingerprint {
-        args.push("-f".into());
     }
     if opts.dhcp && !windows_binary {
         args.push("-d".into());
@@ -438,7 +434,6 @@ mod tests {
             analyze: true,
             wpad: true,
             force_wpad_auth: false,
-            fingerprint: false,
             dhcp: false,
             verbose: true,
         };
@@ -453,6 +448,24 @@ mod tests {
     }
 
     #[test]
+    fn never_sends_removed_fingerprint_flag_and_force_wpad_is_capital_f() {
+        // Modern Responder has no -f option (it was removed); sending it errors with
+        // "no such option: -f". -F (--ForceWpadAuth) is the valid flag we expose instead.
+        let o = ResponderOpts {
+            path: "/opt/Responder/Responder.py".into(),
+            interface: "eth0".into(),
+            analyze: false,
+            wpad: true,
+            force_wpad_auth: true,
+            dhcp: false,
+            verbose: true,
+        };
+        let (_prog, args, _dir) = command(&o);
+        assert!(!args.contains(&"-f".to_string()), "must never send the removed -f flag: {args:?}");
+        assert!(args.contains(&"-F".to_string()), "force_wpad_auth should send -F: {args:?}");
+    }
+
+    #[test]
     fn windows_binary_uses_lowercase_i_and_drops_dhcp() {
         // github.com/lgandx/Responder-Windows's compiled Responder.exe has no -I option at all
         // ("no such option: -I") and binds by IP with -i instead; its -d means something else.
@@ -462,7 +475,6 @@ mod tests {
             analyze: true,
             wpad: true,
             force_wpad_auth: false,
-            fingerprint: false,
             dhcp: true,
             verbose: false,
         };
@@ -483,7 +495,6 @@ mod tests {
             analyze: false,
             wpad: false,
             force_wpad_auth: false,
-            fingerprint: false,
             dhcp: true,
             verbose: false,
         };
@@ -502,7 +513,6 @@ mod tests {
             analyze: false,
             wpad: false,
             force_wpad_auth: false,
-            fingerprint: false,
             dhcp: false,
             verbose: false,
         };
@@ -534,7 +544,6 @@ mod tests {
             analyze: true,
             wpad: false,
             force_wpad_auth: false,
-            fingerprint: false,
             dhcp: false,
             verbose: false,
         };
@@ -573,7 +582,6 @@ mod tests {
             analyze: true,
             wpad: false,
             force_wpad_auth: false,
-            fingerprint: false,
             dhcp: false,
             verbose: true,
         };

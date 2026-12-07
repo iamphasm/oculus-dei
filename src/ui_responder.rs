@@ -160,7 +160,7 @@ impl App {
             caption(ui, "Options");
             ui.horizontal_wrapped(|ui| {
                 ui.checkbox(&mut self.resp_wpad, "Rogue WPAD proxy (-w)");
-                ui.checkbox(&mut self.resp_fingerprint, "Fingerprint hosts (-f)");
+                ui.checkbox(&mut self.resp_force_wpad, "Force WPAD auth (-F)").on_hover_text("Force NTLM/Basic auth on wpad.dat retrieval (may show a prompt)");
                 // The compiled Responder.exe has no DHCP option (its -d answers NBT-NS domain
                 // suffixes, not DHCP), so this is offered only on the Linux/macOS build.
                 if !win {
@@ -323,8 +323,7 @@ impl App {
             interface: self.resp_interface.trim().to_string(),
             analyze: self.resp_analyze,
             wpad: self.resp_wpad,
-            force_wpad_auth: false,
-            fingerprint: self.resp_fingerprint,
+            force_wpad_auth: self.resp_force_wpad,
             dhcp: self.resp_dhcp,
             verbose: self.resp_verbose,
         };

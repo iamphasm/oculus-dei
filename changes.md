@@ -3,6 +3,15 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.6] - 2026-12-07
+
+### Fixed
+- **Responder no longer sends the removed `-f` option.** Current Responder (both the cross-platform
+  `Responder.py` and the compiled Responder-Windows) has no `-f`/fingerprint option, so starting it
+  with that flag failed with `error: no such option: -f`. The obsolete "Fingerprint hosts (-f)"
+  checkbox is replaced with **"Force WPAD auth (-F)"** (`--ForceWpadAuth`) — a valid current option
+  that forces NTLM/Basic auth on `wpad.dat` retrieval — and `-f` is never sent.
+
 ## [1.4.5] - 2026-12-07
 
 ### Fixed

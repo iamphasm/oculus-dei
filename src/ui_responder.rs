@@ -297,7 +297,9 @@ impl App {
             let lines = self.shared.lock().unwrap().responder.console.clone();
             egui::Frame::new().fill(pal().terminal).corner_radius(CornerRadius { nw: 0, ne: 0, sw: 6, se: 6 }).inner_margin(Margin::symmetric(16, 12)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                egui::ScrollArea::vertical().id_salt("resp_console").max_height(300.0).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("resp_console").max_height(460.0).stick_to_bottom(true).auto_shrink([false, true]).show(ui, |ui| {
+                    // Tight line spacing so streamed output reads as a console, not double-spaced.
+                    ui.spacing_mut().item_spacing.y = 1.0;
                     if lines.is_empty() {
                         ui.label(mono("Console idle. Set the program and interface above, then Start.", 12.5).color(T_INFO));
                     }

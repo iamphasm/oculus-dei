@@ -3,6 +3,19 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.9] - 2026-12-18
+
+### Fixed
+- **Responder events now stream in live.** The captured/poisoned counters and the Captured
+  Credentials table stayed at zero even while Responder was catching hashes, because the compiled
+  `Responder.exe` (and `Responder.py`) block-buffers its output when that output is a pipe — only the
+  startup banner reached us. Oculus Dei now forces unbuffered output (`PYTHONUNBUFFERED=1`, and `-u`
+  for `Responder.py`), so event lines, captures and counts appear as they happen.
+
+### Changed
+- The Responder live console is taller and its lines are single-spaced, so streamed output reads as a
+  console instead of being double-spaced.
+
 ## [1.4.8] - 2026-12-17
 
 ### Fixed

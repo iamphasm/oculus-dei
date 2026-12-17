@@ -145,7 +145,9 @@ fn command_for(opts: &ResponderOpts, windows_target: bool) -> (String, Vec<Strin
     let dir = Path::new(&opts.path).parent().map(|p| p.to_path_buf());
     let is_py = opts.path.to_lowercase().ends_with(".py");
     let (program, mut args) = if is_py {
-        (if windows_target { "python".to_string() } else { "python3".to_string() }, vec![opts.path.clone()])
+        // `-u` forces unbuffered stdout/stderr: without it Python block-buffers when its output is a
+        // pipe (as it is here), so event lines never reach our console until the buffer fills or exit.
+        (if windows_target { "python".to_string() } else { "python3".to_string() }, vec!["-u".into(), opts.path.clone()])
     } else {
         (opts.path.clone(), vec![])
     };
@@ -340,6 +342,10 @@ pub fn start(shared: &Shared, opts: ResponderOpts) -> Result<(), String> {
     let (program, args, dir) = command(&opts);
     let mut cmd = hidden_command(&program);
     cmd.args(&args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    // Force unbuffered Python I/O so the compiled Responder.exe (and Responder.py) streams its event
+    // lines to us as they happen instead of block-buffering them while the output is a pipe. The
+    // PyInstaller bootloader honours PYTHONUNBUFFERED for the frozen build too.
+    cmd.env("PYTHONUNBUFFERED", "1").env("PYTHONIOENCODING", "UTF-8");
     if let Some(d) = &dir {
         cmd.current_dir(d);
     }
@@ -491,6 +497,7 @@ mod tests {
         };
         let (prog, args, dir) = command(&o);
         assert!(prog.contains("python"));
+        assert_eq!(args[0], "-u", "python must run unbuffered so output streams: {args:?}");
         assert!(args.iter().any(|a| a.ends_with("Responder.py")));
         assert!(args.contains(&"-I".to_string()) && args.contains(&"eth0".to_string()));
         assert!(args.contains(&"-A".to_string()));

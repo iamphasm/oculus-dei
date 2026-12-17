@@ -200,6 +200,27 @@ impl App {
                 ui.add_space(4.0);
                 ui.label(RichText::new(&last_err).size(12.5).color(DANGER()));
             }
+            // On Windows, Responder (and especially the compiled Responder.exe) needs administrator
+            // rights, which an in-process launch cannot request. Offer a relaunch that raises UAC.
+            if win && !running {
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(small_button("Restart as administrator", WARN()))
+                        .on_hover_text("Responder needs admin rights on Windows. This relaunches Oculus Dei with a UAC prompt.")
+                        .clicked()
+                    {
+                        match crate::responder::relaunch_as_admin() {
+                            Ok(()) => {
+                                self.shared.lock().unwrap().save();
+                                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                            }
+                            Err(e) => self.shared.lock().unwrap().notice = Some(e),
+                        }
+                    }
+                    ui.label(RichText::new("Needed when Responder reports it requires elevation.").size(11.5).color(MUTED()));
+                });
+            }
         });
         ui.add_space(14.0);
 

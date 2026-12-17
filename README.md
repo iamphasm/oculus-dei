@@ -6,7 +6,7 @@
 
 **Local network inventory and vulnerability scanner built on Nmap**
 
-v1.4.7 by IamPhasm · Rust · egui · Windows, Linux, macOS
+v1.4.8 by IamPhasm · Rust · egui · Windows, Linux, macOS
 
 </div>
 
@@ -107,6 +107,8 @@ The **Responder** screen shows which hosts on the network send LLMNR/NBT-NS/mDNS
 > It **defaults to Analyze mode (passive)** — it only listens and reports. Active poisoning (answering lookups to capture sign-in hashes) is opt-in, behind a confirmation, and only for networks you own or are explicitly authorized to assess.
 
 Oculus Dei launches the [external Responder tool](https://github.com/lgandx/Responder) you install; it is not bundled and does no poisoning itself. On the Responder screen, set the path to the program (the **Detect** button looks in the usual places), choose the network interface, leave Analyze mode on, and press **Start**. Run as administrator/root, and on Windows have Npcap installed.
+
+Responder needs administrator/root rights to bind to the privileged ports it listens on. On Windows, if Oculus Dei is not already elevated, starting Responder fails with "requires elevation" — use the **Restart as administrator** button on the Responder screen to relaunch Oculus Dei through a UAC prompt. On Linux/macOS, start Oculus Dei with `sudo`.
 
 ## NVD API key
 

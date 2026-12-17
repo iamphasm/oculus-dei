@@ -284,6 +284,42 @@ fn strip_ansi(s: &str) -> String {
     out
 }
 
+/// Relaunch Oculus Dei with administrator rights. On Windows this runs the current executable
+/// through `Start-Process -Verb RunAs`, which raises the UAC prompt (the elevation that a plain
+/// in-process spawn cannot). Returns Ok once the elevated instance has been launched; the caller
+/// should then close this (non-elevated) instance. Blocks briefly while the UAC prompt is answered.
+pub fn relaunch_as_admin() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        // Single-quote the path for PowerShell, doubling any embedded single quotes.
+        let exe = exe.to_string_lossy().replace('\'', "''");
+        let status = hidden_command("powershell")
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-Command",
+                &format!("Start-Process -FilePath '{exe}' -Verb RunAs"),
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map_err(|e| format!("Could not relaunch as administrator: {e}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            // Start-Process throws (non-zero exit) when the user declines the UAC prompt.
+            Err("Administrator elevation was declined.".into())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Run Oculus Dei (or Responder) with sudo/root; administrator relaunch is Windows-only.".into())
+    }
+}
+
 pub fn start(shared: &Shared, opts: ResponderOpts) -> Result<(), String> {
     if shared.lock().unwrap().responder.running {
         return Err("Responder is already running.".into());
@@ -307,7 +343,23 @@ pub fn start(shared: &Shared, opts: ResponderOpts) -> Result<(), String> {
     if let Some(d) = &dir {
         cmd.current_dir(d);
     }
-    let mut child = cmd.spawn().map_err(|e| format!("Could not start Responder ({program}): {e}"))?;
+    let mut child = match cmd.spawn() {
+        Ok(c) => c,
+        Err(e) => {
+            // Windows error 740 (ERROR_ELEVATION_REQUIRED): the target program's manifest demands
+            // administrator rights and we are not elevated. CreateProcess cannot raise a UAC prompt
+            // (only an interactive launch can), so explain it and point at the Restart-as-admin button.
+            if cfg!(windows) && e.raw_os_error() == Some(740) {
+                return Err(
+                    "Responder needs administrator rights, and Oculus Dei is not running as administrator. \
+                     Press \"Restart as administrator\" below (or close Oculus Dei and start it again with \
+                     right-click \u{2192} Run as administrator)."
+                        .into(),
+                );
+            }
+            return Err(format!("Could not start Responder ({program}): {e}"));
+        }
+    };
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     {

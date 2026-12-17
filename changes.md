@@ -3,6 +3,15 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.8] - 2026-12-17
+
+### Fixed
+- **Responder no longer fails silently with "requires elevation" on Windows.** The compiled
+  `Responder.exe` needs administrator rights, and an in-process launch cannot raise a UAC prompt, so
+  starting it from a non-elevated Oculus Dei failed with Windows error 740 and no way to elevate.
+  That case is now explained in plain language, and the Responder screen has a **Restart as
+  administrator** button that relaunches Oculus Dei through a UAC prompt (on Windows).
+
 ## [1.4.7] - 2026-12-17
 
 Fixes from macOS (Intel and Apple Silicon) testing against a target VM.

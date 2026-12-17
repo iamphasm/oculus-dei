@@ -3,6 +3,16 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.10] - 2026-12-18
+
+### Fixed
+- **Responder no longer keeps scrolling and counting after it is stopped.** When a run was stopped
+  (or flooded, e.g. by a burst of mDNS requests), the console kept pouring out lines and the
+  Observed/Poisoned counts kept climbing even though the status read STOPPED — the reader threads
+  were still draining the buffered pipe backlog. Each run now carries a generation id; the readers
+  stop parsing the instant the run is stopped or a new one starts, so a stopped session can't keep
+  driving the UI or bleed into the next run.
+
 ## [1.4.9] - 2026-12-18
 
 ### Fixed

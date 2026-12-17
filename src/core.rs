@@ -45,6 +45,10 @@ pub struct TrafficState {
 #[derive(Default)]
 pub struct ResponderState {
     pub running: bool,
+    /// Bumped on every start and stop. Reader threads capture the value at spawn and stop parsing
+    /// once it changes, so a stopped run's buffered pipe backlog can't keep updating the UI or bleed
+    /// into the next run.
+    pub generation: u64,
     pub analyze_mode: bool,
     pub started_at: Option<f64>,
     pub last_error: String,

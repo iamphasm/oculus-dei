@@ -368,8 +368,10 @@ pub fn start(shared: &Shared, opts: ResponderOpts) -> Result<(), String> {
     };
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
-    {
+    let my_gen = {
         let mut c = shared.lock().unwrap();
+        c.responder.generation += 1;
+        let g = c.responder.generation;
         let r = &mut c.responder;
         r.running = true;
         r.analyze_mode = opts.analyze;
@@ -389,32 +391,48 @@ pub fn start(shared: &Shared, opts: ResponderOpts) -> Result<(), String> {
         let mode = if opts.analyze { "analyze (passive)" } else { "active poisoning" };
         let m = format!("Responder started in {mode} mode on interface {}", opts.interface);
         c.event("info", "responder", "responder_start", "", &m);
-    }
+        g
+    };
     let alive = Arc::new(AtomicUsize::new(2));
     for reader in [stdout.map(ReaderKind::Out), stderr.map(ReaderKind::Err)].into_iter().flatten() {
         let (shared, alive) = (shared.clone(), alive.clone());
         std::thread::spawn(move || {
+            // Stop parsing the moment this run is stopped or superseded, so a stopped session's
+            // buffered pipe backlog (e.g. an mDNS flood) can't keep driving the counters and console.
+            let stale = |shared: &Shared| {
+                let c = shared.lock().unwrap();
+                !c.responder.running || c.responder.generation != my_gen
+            };
             match reader {
                 ReaderKind::Out(s) => {
                     for line in BufReader::new(s).lines().map_while(Result::ok) {
+                        if stale(&shared) {
+                            break;
+                        }
                         parse_line(&shared, &line);
                     }
                 }
                 ReaderKind::Err(s) => {
                     for line in BufReader::new(s).lines().map_while(Result::ok) {
+                        if stale(&shared) {
+                            break;
+                        }
                         parse_line(&shared, &line);
                     }
                 }
             }
             if alive.fetch_sub(1, Ordering::SeqCst) == 1 {
-                // Both streams closed: the process has ended.
+                // Both streams closed: the process has ended. Only act if this is still our session.
                 let mut c = shared.lock().unwrap();
-                if let Some(mut ch) = c.responder.child.take() {
-                    let _ = ch.wait();
-                }
-                if c.responder.running {
-                    c.responder.running = false;
-                    c.event("info", "responder", "responder_stop", "", "Responder stopped");
+                if c.responder.generation == my_gen {
+                    if let Some(mut ch) = c.responder.child.take() {
+                        let _ = ch.wait();
+                    }
+                    if c.responder.running {
+                        c.responder.running = false;
+                        c.responder.generation += 1;
+                        c.event("info", "responder", "responder_stop", "", "Responder stopped");
+                    }
                 }
             }
         });
@@ -429,6 +447,8 @@ enum ReaderKind {
 
 pub fn stop(shared: &Shared) {
     let mut c = shared.lock().unwrap();
+    // Invalidate the session so the reader threads stop draining any buffered pipe backlog.
+    c.responder.generation += 1;
     if let Some(mut child) = c.responder.child.take() {
         let _ = child.kill();
         let _ = child.wait();

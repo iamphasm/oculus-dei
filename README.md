@@ -6,7 +6,7 @@
 
 **Local network inventory and vulnerability scanner built on Nmap**
 
-v1.4.9 by IamPhasm · Rust · egui · Windows, Linux, macOS
+v1.4.10 by IamPhasm · Rust · egui · Windows, Linux, macOS
 
 </div>
 

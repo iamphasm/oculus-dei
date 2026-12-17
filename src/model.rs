@@ -83,6 +83,10 @@ pub struct Device {
     pub label: String,
     #[serde(default)]
     pub blocklist_feeds: Vec<String>,
+    /// True when Nmap returned no result for this host (quit, timeout or error), so the host is a
+    /// bare placeholder rather than a genuinely clean result. Kept out of the "Without CVEs" count.
+    #[serde(default)]
+    pub scan_failed: bool,
 }
 
 impl Device {

@@ -6,7 +6,7 @@
 
 **Local network inventory and vulnerability scanner built on Nmap**
 
-v1.3 by IamPhasm · Rust · egui · Windows, Linux, macOS
+v1.4.7 by IamPhasm · Rust · egui · Windows, Linux, macOS
 
 </div>
 
@@ -80,6 +80,18 @@ cargo build --release
 ```
 
 On Linux and macOS the binary stays in `target/release`; the scripts don't install it elsewhere.
+
+### Running a downloaded release binary on macOS
+
+The macOS release binaries (`oculus-dei-macos-aarch64` for Apple Silicon, `oculus-dei-macos-x86_64` for Intel) are not notarized by Apple, so Gatekeeper blocks a freshly downloaded copy. After downloading, clear the quarantine flag and run it from the folder that holds it:
+
+```sh
+xattr -d com.apple.quarantine oculus-dei-macos-aarch64   # or -x86_64 on Intel
+chmod +x oculus-dei-macos-aarch64
+sudo ./oculus-dei-macos-aarch64
+```
+
+Alternatively, open **System Settings → Privacy & Security** and press **Open Anyway** after the first blocked launch. `sudo` (root) lets Nmap do OS detection and UDP scans; without it, scans fall back to a TCP connect scan. If Nmap from the official installer isn't picked up, set its path under **Settings → System check** to `/Applications/nmap.app/Contents/MacOS/nmap`.
 
 ## Updates
 

@@ -37,7 +37,9 @@ pub fn profile(mode: PortMode, cve: bool, iana: &IanaPorts) -> Profile {
     match mode {
         PortMode::Deep => Profile {
             port_args: vec!["-p".into(), "1-65535".into()],
-            udp_args: vec!["-sU".into(), "--top-ports".into(), "100".into()],
+            // `-sU -F` scans the top 100 UDP ports. We avoid `--top-ports` because Nmap 7.993
+            // rejects a valid value for it (an upstream errno bug), which aborts the scan.
+            udp_args: vec!["-sU".into(), "-F".into()],
             timing: "-T3",
             min_rate: "50",
             parallel: 2,
@@ -66,7 +68,9 @@ pub fn profile(mode: PortMode, cve: bool, iana: &IanaPorts) -> Profile {
             }
         }
         PortMode::Std => Profile {
-            port_args: vec!["--top-ports".into(), "1000".into()],
+            // No `-p`/`--top-ports`: Nmap already scans its top 1000 TCP ports by default. Passing
+            // `--top-ports 1000` tripped an upstream Nmap 7.993 bug that aborted every STD scan.
+            port_args: vec![],
             udp_args: vec!["-sU".into(), "-p".into(), LAN_UDP.into()],
             timing: "-T4",
             min_rate: if cve { "200" } else { "500" },
@@ -378,6 +382,9 @@ pub fn run_scan(shared: Shared, opts: ScanOptions, cancel: Arc<AtomicBool>) {
         c.scan.started_label = now_hms();
         c.scan.finished_at = None;
         c.scan.os_disabled_runtime = false;
+        c.scan.cve_total = 0;
+        c.scan.cve_done = 0;
+        c.scan.cve_started_at = None;
         c.results.clear();
         c.log.clear();
         let who = if opts.from_scheduler { "Scheduler: auto-scan" } else { "Scan" };
@@ -526,6 +533,7 @@ pub fn run_scan(shared: Shared, opts: ScanOptions, cancel: Arc<AtomicBool>) {
         for h in &live {
             if !all.iter().any(|d| &d.ip == h) && !cancel.load(Ordering::Relaxed) {
                 let mut d = Device::new_bare(h);
+                d.scan_failed = true;
                 classify::classify(&mut d);
                 all.push(d);
             }
@@ -702,6 +710,7 @@ fn scan_host(
     }
     if devs.is_empty() && !cancel.load(Ordering::Relaxed) {
         let mut d = Device::new_bare(host);
+        d.scan_failed = true;
         classify::classify(&mut d);
         devs.push(d);
     }

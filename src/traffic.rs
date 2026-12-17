@@ -50,6 +50,55 @@ fn read_connections() -> Result<Vec<Raw>, String> {
             }
             out.push(Raw { proto, laddr: p[1].to_string(), rip, rport, status, pid });
         }
+    } else if cfg!(target_os = "macos") {
+        // macOS has no `ss`. lsof field output (-F) gives, per socket, the pid (p), protocol (P),
+        // the TCP state (T), and the name (n) as "laddr->raddr"; listening sockets have no "->".
+        let r = run_cmd("lsof", &["-nP".into(), "-i".into(), "-FpPnT".into()], Duration::from_secs(10), None)
+            .ok_or("lsof could not run")?;
+        let mut pid: u32 = 0;
+        let mut proto = String::new();
+        let mut name = String::new();
+        let mut state = String::new();
+        let flush = |out: &mut Vec<Raw>, pid: u32, proto: &str, name: &str, state: &str| {
+            let Some((laddr, raddr)) = name.split_once("->") else { return };
+            let Some((rip, rport)) = split_addr(raddr) else { return };
+            if rip == "*" || rport == 0 {
+                return;
+            }
+            out.push(Raw {
+                proto: proto.to_uppercase(),
+                laddr: laddr.to_string(),
+                rip,
+                rport,
+                status: if state.is_empty() { "-".into() } else { state.to_string() },
+                pid,
+            });
+        };
+        for line in r.stdout.lines() {
+            let Some(tag) = line.chars().next() else { continue };
+            let val = &line[1..];
+            match tag {
+                // A new file descriptor or process ends the previous socket record.
+                'f' | 'p' => {
+                    flush(&mut out, pid, &proto, &name, &state);
+                    proto.clear();
+                    name.clear();
+                    state.clear();
+                    if tag == 'p' {
+                        pid = val.parse().unwrap_or(0);
+                    }
+                }
+                'P' => proto = val.to_string(),
+                'n' => name = val.to_string(),
+                'T' => {
+                    if let Some(s) = val.strip_prefix("ST=") {
+                        state = s.to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+        flush(&mut out, pid, &proto, &name, &state);
     } else {
         let r = run_cmd("ss", &["-tunpH".into()], Duration::from_secs(10), None).ok_or("ss could not run")?;
         let pid_re = regex::Regex::new(r"pid=(\d+)").unwrap();

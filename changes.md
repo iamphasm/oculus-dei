@@ -3,6 +3,39 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.7] - 2026-12-17
+
+Fixes from macOS (Intel and Apple Silicon) testing against a target VM.
+
+### Fixed
+- **STD scans no longer come back empty.** STD passed `--top-ports 1000`, which an upstream Nmap
+  7.993 bug rejects (`--top-ports should be an integer between 1 and 65535 QUITTING!`), aborting
+  every STD scan. STD now relies on Nmap's default top-1000 TCP scan and DEEP's UDP pass uses
+  `-sU -F` instead of `--top-ports 100`, so neither depends on the broken option.
+- **A host whose scan failed is no longer shown as "Clean".** When Nmap returns nothing for a host
+  (quit, timeout or error) it is now marked **Scan failed** in the devices table and the PDF
+  inventory, with its own filter chip, and is kept out of the "Without CVEs" count.
+- **Nmap from the official macOS installer is found automatically.** `/Applications/nmap.app/
+  Contents/MacOS/nmap` is now on the search path (the installer adds nothing to `PATH`).
+- **"Discover networks" works on macOS.** It read the routing table with the Linux-only `ip`
+  command; it now reads attached subnets from `ifconfig`, so host-only and VM networks are found.
+- **The traffic monitor works on macOS.** It ran the Linux-only `ss`; it now uses `lsof` on macOS
+  to list each process's remote connections.
+- **The remaining-time estimate is realistic during CVE enrichment.** Enrichment barely moves the
+  overall percentage, so the estimate is now driven by the measured time per CVE and how many are
+  left, instead of the near-static progress bar.
+- **The PDF export is disabled while a scan runs**, so a report can no longer be generated with a
+  stale header and unscored CVEs. CVE rows in the report are now ordered by risk (KEV + CVSS +
+  EPSS) rather than by text, matching the in-app list.
+- **The Export PDF button and the filter field stay reachable.** The devices-table header now keeps
+  the exports and search on their own row and wraps the filter chips, and expanded host details are
+  forced to wrap so nothing is clipped off the right edge of the vertically scrolling page.
+
+### Notes
+- The macOS release binaries are not notarized, so Gatekeeper blocks a downloaded copy. The README
+  now documents clearing the quarantine flag (`xattr -d com.apple.quarantine …`) and the correct
+  binary names.
+
 ## [1.4.6] - 2026-12-07
 
 ### Fixed

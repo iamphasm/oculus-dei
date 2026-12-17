@@ -438,6 +438,9 @@ pub fn enrich(shared: &Shared, devices: &mut [Device], cancel: Arc<AtomicBool>) 
         let mut c = shared.lock().unwrap();
         c.scan.status = format!("CVE enrichment: {} CVE(s)...", all.len());
         c.scan.progress = 85;
+        c.scan.cve_total = all.len();
+        c.scan.cve_done = 0;
+        c.scan.cve_started_at = Some(now_secs());
         let key = c.nvd_key();
         let from_env = c.nvd_key_from_env();
         let msg = format!(
@@ -544,6 +547,7 @@ pub fn enrich(shared: &Shared, devices: &mut [Device], cancel: Arc<AtomicBool>) 
             let n = i + 1;
             let pct = n * 100 / total.max(1);
             c.scan.progress = (85 + n * 13 / total.max(1)) as u32;
+            c.scan.cve_done = n;
             c.scan.status = format!("CVE {n}/{total}: {id} [{}]{}", info.source, if info.kev { " KEV" } else { "" });
             c.log_update(slot, format!("  CVE scan {n}/{total}  {pct}%"), LogCls::Info);
         }

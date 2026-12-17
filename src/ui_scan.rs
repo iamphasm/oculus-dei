@@ -73,6 +73,7 @@ pub struct Kpi {
     pub cves: usize,
     pub critical: usize,
     pub hosts_with_ports: usize,
+    pub failed: usize,
 }
 
 pub fn max_cvss(d: &Device) -> Option<f32> {
@@ -104,12 +105,13 @@ fn ip_sort_key(ip: &str) -> u32 {
 fn kpi(devices: &[Device]) -> Kpi {
     Kpi {
         devices: devices.len(),
-        clean: devices.iter().filter(|d| d.cves.is_empty()).count(),
+        clean: devices.iter().filter(|d| d.cves.is_empty() && !d.scan_failed).count(),
         vuln: devices.iter().filter(|d| !d.cves.is_empty()).count(),
         ports: devices.iter().map(|d| d.ports.len()).sum(),
         cves: devices.iter().map(|d| d.cves.len()).sum(),
         critical: devices.iter().filter(|d| max_cvss(d).map_or(false, |m| m >= 9.0)).count(),
         hosts_with_ports: devices.iter().filter(|d| !d.ports.is_empty()).count(),
+        failed: devices.iter().filter(|d| d.scan_failed).count(),
     }
 }
 
@@ -135,7 +137,14 @@ impl App {
     fn snap(&self) -> ScanSnap {
         let c = self.shared.lock().unwrap();
         let elapsed = c.scan.started_at.map(|s| c.scan.finished_at.unwrap_or_else(now_secs) - s).unwrap_or(0.0);
-        let remaining = if c.scan.running && c.scan.progress > 5 {
+        let remaining = if !c.scan.running {
+            "–".into()
+        } else if let (true, Some(cs)) = (c.scan.cve_total > 0 && c.scan.cve_done > 0, c.scan.cve_started_at) {
+            // CVE enrichment dominates the run but barely moves the overall %; estimate from the
+            // measured time per CVE and how many are left.
+            let per = (now_secs() - cs) / c.scan.cve_done as f64;
+            fmt_secs(per * (c.scan.cve_total - c.scan.cve_done) as f64)
+        } else if c.scan.progress > 5 {
             fmt_secs(elapsed * (100.0 - c.scan.progress as f64) / c.scan.progress as f64)
         } else {
             "–".into()
@@ -680,19 +689,39 @@ impl App {
 
     /// Devices table for both designs. Advanced adds a "Focus" column that selects the node on the map.
     fn devices_panel(&mut self, ui: &mut egui::Ui, devices: &[Device], k: &Kpi, advanced: bool) {
-        let (last_scan, mode) = {
+        let (last_scan, mode, running) = {
             let c = self.shared.lock().unwrap();
-            (c.scan.last_scan.clone(), c.scan.last_mode)
+            (c.scan.last_scan.clone(), c.scan.last_mode, c.scan.running)
         };
         let r = if advanced { 10 } else { 6 };
         egui::Frame::new().fill(SURFACE()).stroke(Stroke::new(1.0, BORDER())).corner_radius(r).show(ui, |ui| {
             ui.set_width(ui.available_width());
             let w = ui.available_width();
             egui::Frame::new().inner_margin(Margin::symmetric(16, 12)).show(ui, |ui| {
+                // Title + exports/search on one row (exports stay reachable on a narrow window);
+                // the filter chips wrap onto their own line below.
                 ui.horizontal(|ui| {
                     ui.label(strong(if advanced { "DISCOVERED DEVICES" } else { "Discovered devices" }, if advanced { 13.0 } else { 15.0 }));
-                    ui.add_space(8.0);
-                    for (f, label, n) in [(0u8, "All", k.devices), (1, "With CVEs", k.vuln), (2, "Critical CVSS 9.0+", k.critical), (3, "Without CVEs", k.clean)] {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let pdf = small_button("Export PDF report", TEXT()).min_size(egui::vec2(0.0, 30.0));
+                        let resp = ui.add_enabled(!running, pdf);
+                        if running {
+                            resp.on_hover_text("Available when the scan finishes");
+                        } else if resp.clicked() {
+                            self.make_report(devices, &last_scan, mode);
+                        }
+                        if advanced && ui.add(small_button("Export CSV", TEXT()).min_size(egui::vec2(0.0, 30.0))).clicked() {
+                            self.export_devices_csv(devices);
+                        }
+                        ui.add(egui::TextEdit::singleline(&mut self.device_filter).hint_text("Filter IP, host, OS, port, CVE...").desired_width(220.0));
+                    });
+                });
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    for (f, label, n) in [(0u8, "All", k.devices), (1, "With CVEs", k.vuln), (2, "Critical CVSS 9.0+", k.critical), (3, "Without CVEs", k.clean), (4, "Scan failed", k.failed)] {
+                        if f == 4 && n == 0 {
+                            continue;
+                        }
                         let sel = self.table_filter == f;
                         let t = RichText::new(format!("{label} ({n})")).size(12.5).color(if sel { ACCENT() } else { BODY() });
                         let b = egui::Button::new(t)
@@ -703,15 +732,6 @@ impl App {
                             self.table_filter = f;
                         }
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.add(small_button("Export PDF report", TEXT()).min_size(egui::vec2(0.0, 30.0))).clicked() {
-                            self.make_report(devices, &last_scan, mode);
-                        }
-                        if advanced && ui.add(small_button("Export CSV", TEXT()).min_size(egui::vec2(0.0, 30.0))).clicked() {
-                            self.export_devices_csv(devices);
-                        }
-                        ui.add(egui::TextEdit::singleline(&mut self.device_filter).hint_text("Filter IP, host, OS, port, CVE...").desired_width(220.0));
-                    });
                 });
             });
             let f = self.device_filter.to_lowercase();
@@ -720,7 +740,8 @@ impl App {
                 .filter(|d| match self.table_filter {
                     1 => !d.cves.is_empty(),
                     2 => max_cvss(d).map_or(false, |m| m >= 9.0),
-                    3 => d.cves.is_empty(),
+                    3 => d.cves.is_empty() && !d.scan_failed,
+                    4 => d.scan_failed,
                     _ => true,
                 })
                 .filter(|d| {
@@ -811,11 +832,17 @@ impl App {
                                     focus = true;
                                 }
                             } else {
-                                let (t, c) = if d.cves.is_empty() { ("Clean", ACCENT2()) } else { ("At Risk", DANGER()) };
+                                let (t, c) = if d.scan_failed {
+                                    ("Scan failed", WARN())
+                                } else if d.cves.is_empty() {
+                                    ("Clean", ACCENT2())
+                                } else {
+                                    ("At Risk", DANGER())
+                                };
                                 ui.horizontal(|ui| {
                                     let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), Sense::hover());
                                     ui.painter().circle_filled(r.center(), 3.5, c);
-                                    ui.label(RichText::new(t).font(semibold(12.5)).color(c));
+                                    ui.add(egui::Label::new(RichText::new(t).font(semibold(12.5)).color(c)).truncate());
                                 });
                             }
                         });
@@ -1218,6 +1245,9 @@ fn label_box(painter: &egui::Painter, top_center: egui::Pos2, ip: &str, host: &s
 }
 
 fn services_list(ui: &mut egui::Ui, d: &Device) {
+    // Force every label here to wrap rather than extend: the page scrolls only vertically, so a
+    // too-wide child would be clipped off the right edge with no way to reach it.
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
     ui.horizontal(|ui| {
         ui.label(RichText::new(format!("OPEN PORTS & SERVICES ({})", d.ports.len())).font(semibold(11.5)).color(BODY()));
         if d.mac != "-" && !d.mac.is_empty() {
@@ -1257,6 +1287,8 @@ fn cve_list(ui: &mut egui::Ui, d: &Device) {
     }
     // Highest-risk CVE first (KEV + CVSS + EPSS); unscored entries fall to the bottom.
     details.sort_by(|a, b| b.priority().partial_cmp(&a.priority()).unwrap_or(std::cmp::Ordering::Equal));
+    // Wrap, don't extend: the page scrolls only vertically (see services_list).
+    ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
     ui.label(RichText::new(format!("NVD CVE ENRICHMENT ({})", details.len())).font(semibold(11.5)).color(BODY()));
     if details.is_empty() {
         ui.label(RichText::new("No known CVEs for this host.").size(12.5).color(MUTED()));

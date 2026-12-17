@@ -270,13 +270,25 @@ pub fn network_report(path: &Path, devices: &[Device], scan_time: &str, mode: Op
         let hdr: Vec<(&str, f32)> = cols.to_vec();
         p.row(&hdr, 7.5, true, (0.2, 0.25, 0.3), false);
         for (i, d) in list.iter().enumerate() {
-            let risk = if d.cves.is_empty() { "No CVE".to_string() } else { d.worst_severity().to_string() };
+            let risk = if d.scan_failed {
+                "Scan failed".to_string()
+            } else if d.cves.is_empty() {
+                "No CVE".to_string()
+            } else {
+                d.worst_severity().to_string()
+            };
             let pc = d.ports.len().to_string();
             let r = [
                 (d.ip.as_str(), 28.0), (d.hostname.as_str(), 40.0), (d.vendor.as_str(), 32.0), (d.os.as_str(), 34.0),
                 (d.device_label.as_str(), 22.0), (pc.as_str(), 12.0), (risk.as_str(), 12.0),
             ];
-            let rgb = if d.cves.is_empty() { (0.1, 0.1, 0.1) } else { sev_rgb(d.worst_severity()) };
+            let rgb = if d.scan_failed {
+                (0.6, 0.4, 0.0)
+            } else if d.cves.is_empty() {
+                (0.1, 0.1, 0.1)
+            } else {
+                sev_rgb(d.worst_severity())
+            };
             p.row(&r, 7.5, false, rgb, i % 2 == 0);
         }
     }
@@ -308,11 +320,14 @@ pub fn network_report(path: &Path, devices: &[Device], scan_time: &str, mode: Op
             p.row(&[(pp.as_str(), 22.0), (port.service.as_str(), 28.0), (port.product.as_str(), 70.0), (status, 30.0)], 7.5, false, (0.25, 0.25, 0.3), false);
         }
         p.row(&[("CVE ID", 34.0), ("Score", 16.0), ("Severity", 22.0), ("KEV", 18.0), ("EPSS", 18.0), ("Source", 30.0), ("Exploit refs", 42.0)], 7.5, true, (0.2, 0.25, 0.3), false);
-        let shown: Vec<CveInfo> = if d.cve_details.is_empty() {
+        let mut shown: Vec<CveInfo> = if d.cve_details.is_empty() {
             d.cves.iter().map(|c| CveInfo { id: c.clone(), severity: "UNKNOWN".into(), description: "NVD data unavailable".into(), ..Default::default() }).collect()
         } else {
             d.cve_details.clone()
         };
+        // Highest-risk first (KEV + CVSS + EPSS), matching the in-app list. Without this the rows
+        // fall in text order, so e.g. CVE-2026-116316 sorts before CVE-2026-2003.
+        shown.sort_by(|a, b| b.priority().partial_cmp(&a.priority()).unwrap_or(std::cmp::Ordering::Equal));
         for (i, c) in shown.iter().enumerate() {
             let sc = c.score.map(|s| format!("{s:.1}")).unwrap_or("-".into());
             let ep = c.epss_score.map(|e| format!("{:.1}%", e * 100.0)).unwrap_or("-".into());

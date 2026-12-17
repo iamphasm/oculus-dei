@@ -24,6 +24,11 @@ pub struct ScanState {
     pub last_scan: String,
     pub last_mode: Option<PortMode>,
     pub dhcp_servers: Vec<String>,
+    /// CVE-enrichment progress, used for a time-based ETA (the overall % barely moves during
+    /// enrichment, so the remaining-time estimate is driven by the CVE counter instead).
+    pub cve_total: usize,
+    pub cve_done: usize,
+    pub cve_started_at: Option<f64>,
 }
 
 #[derive(Default)]

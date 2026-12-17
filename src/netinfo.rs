@@ -28,6 +28,8 @@ pub fn find_nmap(custom: &str) -> Option<String> {
         "/usr/bin/nmap",
         "/usr/local/bin/nmap",
         "/opt/homebrew/bin/nmap",
+        // The official macOS installer (nmap.org) drops Nmap here and adds nothing to PATH.
+        "/Applications/nmap.app/Contents/MacOS/nmap",
     ];
     for c in candidates {
         if std::path::Path::new(c).exists() {
@@ -151,6 +153,17 @@ pub fn discover_networks() -> Vec<String> {
                     if let (Ok(ip), Ok(mask)) = (c[1].parse::<Ipv4Addr>(), c[2].parse::<Ipv4Addr>()) {
                         push(&mut nets, u32::from(ip), mask_to_prefix(mask));
                     }
+                }
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        // macOS has no `ip`; read the directly-attached subnets from ifconfig
+        // (inet <addr> netmask 0x<hex> ...). This also picks up host-only / VM networks.
+        if let Some(r) = run_cmd("ifconfig", &[], Duration::from_secs(5), None) {
+            let re = regex::Regex::new(r"inet (\d+\.\d+\.\d+\.\d+) netmask (0x[0-9a-fA-F]+)").unwrap();
+            for c in re.captures_iter(&r.stdout) {
+                if let (Ok(ip), Ok(mask)) = (c[1].parse::<Ipv4Addr>(), u32::from_str_radix(c[2].trim_start_matches("0x"), 16)) {
+                    push(&mut nets, u32::from(ip), mask.count_ones() as u8);
                 }
             }
         }

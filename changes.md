@@ -3,6 +3,25 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.11] - 2026-12-20
+
+### Changed
+- **Oculus Dei now asks for administrator rights once, at startup (Windows).** Nmap's OS detection
+  (`-O`) and UDP scans (`-sU`), and the compiled `Responder.exe`, all need raw sockets through Npcap,
+  which a non-elevated process cannot open without Windows raising a UAC/Npcap prompt. Previously that
+  prompt appeared **on every host during a scan** (e.g. at the service-detection step) and, when it
+  could not elevate, Nmap aborted the host — so STANDARD and HIGH scans reported "Scan failed" with no
+  ports. Oculus Dei now relaunches itself elevated once when it starts (a single UAC prompt), so the
+  whole session has administrator rights and nothing prompts again. This works however it is launched
+  — the Start-menu shortcut included — not only through `start_windows.bat`.
+
+### Fixed
+- **A scan no longer fails or prompts per host when run without administrator rights.** If startup
+  elevation is declined (or unavailable), Oculus Dei now skips `-O` and `-sU` and runs a plain TCP
+  connect scan (`-sT`), which needs no administrator rights and still finds open TCP ports — with a
+  single note in the log that OS detection and UDP need administrator rights. The Responder screen's
+  "Restart as administrator" button is hidden once the app is already elevated.
+
 ## [1.4.10] - 2026-12-18
 
 ### Fixed

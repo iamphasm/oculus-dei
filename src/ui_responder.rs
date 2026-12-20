@@ -201,8 +201,9 @@ impl App {
                 ui.label(RichText::new(&last_err).size(12.5).color(DANGER()));
             }
             // On Windows, Responder (and especially the compiled Responder.exe) needs administrator
-            // rights, which an in-process launch cannot request. Offer a relaunch that raises UAC.
-            if win && !running {
+            // rights, which an in-process launch cannot request. Offer a relaunch that raises UAC —
+            // but only when we are not already elevated (Oculus Dei normally elevates at startup).
+            if win && !running && !crate::scan::can_raw_scan() {
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
                     if ui

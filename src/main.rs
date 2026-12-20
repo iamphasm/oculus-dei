@@ -24,8 +24,36 @@ mod update;
 
 use std::path::PathBuf;
 
+/// On Windows, ask for administrator rights once, at startup. Nmap's OS detection (-O) and UDP
+/// scans (-sU), and the compiled Responder.exe, all need raw sockets via Npcap, which a
+/// non-elevated process cannot open without a per-host UAC/Npcap prompt. Relaunching elevated once
+/// here means the whole session has admin and nothing prompts again. If the user declines, Oculus
+/// Dei still runs: scans fall back to a plain TCP connect scan and Responder stays unavailable
+/// until elevated. Returns true when an elevated instance was launched and this one should exit.
+#[cfg(windows)]
+fn elevate_at_startup(args: &[String]) -> bool {
+    // Not during automated screenshots, when explicitly opted out, or when already elevated.
+    if args.iter().any(|a| a == "--screenshot" || a == "--no-elevate") {
+        return false;
+    }
+    if scan::can_raw_scan() {
+        return false;
+    }
+    // The relaunched copy starts a fresh process and passes the elevation check above, so it never
+    // loops. On decline (or any failure) relaunch_as_admin returns Err and we carry on non-elevated.
+    responder::relaunch_as_admin().is_ok()
+}
+
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
+
+    #[cfg(windows)]
+    {
+        if elevate_at_startup(&args) {
+            return Ok(());
+        }
+    }
+
     let mut screenshot: Option<PathBuf> = None;
     let mut i = 1;
     while i < args.len() {

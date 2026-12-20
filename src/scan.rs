@@ -326,8 +326,8 @@ fn http_banner(d: &mut Device) {
     }
 }
 
-/// True when running as root on Linux/macOS (raw sockets for SYN, UDP and OS scans).
-/// Always false on Windows, which always uses the connect scan.
+/// True when running as root on Linux/macOS (raw sockets for the SYN scan).
+/// Always false on Windows, which always uses the connect scan (-sT).
 pub fn is_root() -> bool {
     if cfg!(windows) {
         return false;
@@ -336,6 +336,28 @@ pub fn is_root() -> bool {
     *ROOT.get_or_init(|| {
         run_cmd("id", &["-u".to_string()], Duration::from_secs(3), None).map(|r| r.stdout.trim() == "0").unwrap_or(false)
     })
+}
+
+/// True when Nmap can open raw sockets here: root on Linux/macOS, or an elevated
+/// (administrator) process on Windows. Raw sockets are needed for OS detection (-O)
+/// and UDP scans (-sU). Without them Nmap aborts the host and returns no ports, and on
+/// Windows every attempt first raises a Npcap/UAC prompt. Oculus Dei asks for elevation
+/// once at startup; if that was declined we skip -O/-sU and keep the plain TCP connect
+/// scan (-sT), which needs no administrator rights and still finds open TCP ports.
+pub fn can_raw_scan() -> bool {
+    #[cfg(windows)]
+    {
+        static ELEV: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        return *ELEV.get_or_init(|| {
+            // `fltmc` (Filter Manager control) only succeeds for an elevated process;
+            // the Windows launcher uses the same probe. Non-admin exits non-zero.
+            run_cmd("fltmc", &[], Duration::from_secs(5), None).map(|r| r.code == Some(0)).unwrap_or(false)
+        });
+    }
+    #[cfg(not(windows))]
+    {
+        is_root()
+    }
 }
 
 fn nmap_bin(shared: &Shared) -> Option<String> {
@@ -608,17 +630,25 @@ fn scan_host(
     let slot = shared.lock().unwrap().log(format!("  START  ({}/{total})  {host}  (Discovery 0%)", idx + 1), LogCls::Info);
     // SYN scan (-sS) only with root on Linux/macOS; connect scan (-sT) on Windows or without root.
     let root = is_root();
+    // Raw sockets (for -O and -sU) need root on unix or an elevated process on Windows.
+    let can_raw = can_raw_scan();
     let mut args: Vec<String> = vec![if root { "-sS" } else { "-sT" }.into()];
-    // HIGH+ asks for SYN+UDP; without raw sockets the connect scan is kept.
+    // HIGH+ asks for SYN+UDP; without raw sockets the connect scan is kept and UDP is dropped.
     args.extend(["-sV", "-Pn", prof.timing, "--min-rate", prof.min_rate, "--max-retries", "1", "-oX", "-"].iter().map(|s| s.to_string()));
-    let unix_no_root = !cfg!(windows) && !root;
-    let port_args: Vec<String> = prof.port_args.iter().filter(|a| !(*a == "-sS" && !root) && !(*a == "-sU" && unix_no_root)).cloned().collect();
+    let port_args: Vec<String> = prof.port_args.iter().filter(|a| !(*a == "-sS" && !root) && !(*a == "-sU" && !can_raw)).cloned().collect();
     args.extend(port_args);
-    // On Linux/macOS without root Nmap quits on -O ("requires root privileges"), losing the host.
-    if unix_no_root && opts.os_detect && idx == 0 {
-        shared.lock().unwrap().log("  OS detection and UDP need administrator (root) rights here; skipped for this scan", LogCls::Warn);
+    // Without raw sockets Nmap quits on -O ("requires privileges"), losing the host; and on Windows
+    // each raw-socket attempt first raises a Npcap/UAC prompt. Skip OS detection and UDP there, so a
+    // non-elevated session still gets its TCP ports and is never prompted per host.
+    if !can_raw && opts.os_detect && idx == 0 {
+        let msg = if cfg!(windows) {
+            "  OS detection and UDP need administrator rights; skipped. Restart Oculus Dei as administrator for them."
+        } else {
+            "  OS detection and UDP need root rights here; skipped for this scan"
+        };
+        shared.lock().unwrap().log(msg, LogCls::Warn);
     }
-    let use_os = opts.os_detect && !unix_no_root && !shared.lock().unwrap().scan.os_disabled_runtime;
+    let use_os = opts.os_detect && can_raw && !shared.lock().unwrap().scan.os_disabled_runtime;
     if use_os {
         args.extend(["-O", "--osscan-guess", "--osscan-limit"].iter().map(|s| s.to_string()));
     }
@@ -691,8 +721,8 @@ fn scan_host(
             vec![]
         }
     };
-    // UDP pass
-    if !prof.udp_args.is_empty() && !unix_no_root && !cancel.load(Ordering::Relaxed) && !devs.is_empty() {
+    // UDP pass (needs raw sockets: root on unix, elevated + Npcap on Windows)
+    if !prof.udp_args.is_empty() && can_raw && !cancel.load(Ordering::Relaxed) && !devs.is_empty() {
         let mut uargs: Vec<String> =
             ["-Pn", prof.timing, "--min-rate", prof.min_rate, "-oX", "-"].iter().map(|s| s.to_string()).collect();
         uargs.extend(prof.udp_args.iter().cloned());

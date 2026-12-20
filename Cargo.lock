@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "oculus-dei"
-version = "1.4.11"
+version = "1.4.12"
 dependencies = [
  "chrono",
  "dns-lookup",

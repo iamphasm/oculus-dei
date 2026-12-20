@@ -445,6 +445,26 @@ impl App {
     }
 
     // ───────────────────────── Standard ─────────────────────────
+    /// The collapsed Scan sidebar: a slim rail with a button to bring the configuration back.
+    pub fn scan_config_rail(&mut self, ctx: &egui::Context) {
+        egui::SidePanel::left("scan_config_rail")
+            .exact_width(36.0)
+            .resizable(false)
+            .frame(egui::Frame::new().fill(pal().sidebar).stroke(Stroke::new(1.0, BORDER())).inner_margin(Margin::same(0)))
+            .show(ctx, |ui| {
+                ui.add_space(18.0);
+                ui.vertical_centered(|ui| {
+                    if ui
+                        .add(small_button("»", TEXT()).min_size(egui::vec2(26.0, 26.0)))
+                        .on_hover_text("Show scan configuration")
+                        .clicked()
+                    {
+                        self.scan_config_hidden = false;
+                    }
+                });
+            });
+    }
+
     pub fn standard_sidebar(&mut self, ctx: &egui::Context) {
         if let Some(found) = self.discovered.lock().unwrap().take() {
             self.ranges = found;
@@ -482,6 +502,14 @@ impl App {
                                 ui.label(RichText::new("Target CIDR, NSE scripts & port depth").size(12.0).color(MUTED()));
                             });
                             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                                if ui
+                                    .add(small_button("«", MUTED()).min_size(egui::vec2(26.0, 26.0)))
+                                    .on_hover_text("Hide configuration \u{2014} give the results full width")
+                                    .clicked()
+                                {
+                                    self.scan_config_hidden = true;
+                                }
+                                ui.add_space(6.0);
                                 tag(ui, &nmap_tag, ACCENT());
                             });
                         });

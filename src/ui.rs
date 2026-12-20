@@ -40,6 +40,8 @@ pub struct App {
     pub section: Option<Section>,
     // scan form
     pub ranges: Vec<String>,
+    /// Collapse the Standard-design Scan sidebar to a slim rail, giving the results full width.
+    pub scan_config_hidden: bool,
     pub opt_cve: bool,
     pub opt_os: bool,
     pub opt_nvd: bool,
@@ -151,6 +153,7 @@ impl App {
             settings_open,
             section,
             ranges: vec![net],
+            scan_config_hidden: false,
             opt_cve: true,
             opt_os: true,
             opt_nvd: true,
@@ -813,7 +816,11 @@ impl eframe::App for App {
         self.top_bar(ctx);
         let design = pal().design;
         if design == Design::Standard && self.tab == Tab::Scan && !self.settings_open {
-            self.standard_sidebar(ctx);
+            if self.scan_config_hidden {
+                self.scan_config_rail(ctx);
+            } else {
+                self.standard_sidebar(ctx);
+            }
         }
         if self.settings_open {
             // Responsive: a share of the window width, so the panel never crowds out the content

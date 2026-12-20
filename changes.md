@@ -3,6 +3,14 @@
 All notable changes to Oculus Dei. The format is based on [Keep a Changelog](https://keepachangelog.com),
 and the project uses [semantic versioning](https://semver.org).
 
+## [1.4.12] - 2026-12-20
+
+### Added
+- **Collapsible Scan sidebar (Standard design).** A `«` button in the Scan Configuration header hides
+  the sidebar and gives the results (KPI cards, scan log, devices table and CVE details) the full
+  window width; a slim rail with a `»` button brings it back. Toggle it any time — before, during or
+  after a scan.
+
 ## [1.4.11] - 2026-12-20
 
 ### Changed
